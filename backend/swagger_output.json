@@ -1,0 +1,524 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API REST - Prendifácil",
+    "version": "1.0.0",
+    "description": "\n**Prendifácil** — Sistema de gestión de empeños.\n\nIncluye módulos para:\n- Autenticación (JWT)\n- Administración de usuarios\n- Registro de empeños y artículos\n- Control de préstamos e intereses\n- Reportes financieros\n\nDesarrollado con **Express + Prisma + Bun**.\n",
+    "contact": {
+      "name": "Andrés Escobar",
+      "email": "admin@prendifacil.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4000/api",
+      "description": "Servidor local de desarrollo"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "Petición exitosa",
+        "content": {
+          "application/json": {
+            "example": {
+              "msg": "Operación realizada correctamente"
+            }
+          }
+        }
+      },
+      "201": {
+        "description": "Recurso creado con éxito",
+        "content": {
+          "application/json": {
+            "example": {
+              "msg": "Registro creado correctamente",
+              "id": 1
+            }
+          }
+        }
+      },
+      "400": {
+        "description": "Solicitud incorrecta (datos inválidos o incompletos)",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": "Faltan campos requeridos o datos inválidos"
+            }
+          }
+        }
+      },
+      "401": {
+        "description": "No autorizado (token inválido o ausente)",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": "Acceso no autorizado. Proporcione un token válido."
+            }
+          }
+        }
+      },
+      "403": {
+        "description": "Prohibido (solo accesible para administradores)",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": "Acceso denegado: solo administradores"
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Recurso no encontrado",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": "El recurso solicitado no existe o fue eliminado"
+            }
+          }
+        }
+      },
+      "409": {
+        "description": "Conflicto de datos",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": "El correo o la identificación ya están registrados"
+            }
+          }
+        }
+      },
+      "500": {
+        "description": "Error interno del servidor",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": "Ha ocurrido un error inesperado"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/admin/usuarios": {
+      "get": {
+        "summary": "Listar todos los usuarios (solo admin)",
+        "tags": [
+          "Administración"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de usuarios"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear usuario manualmente (solo admin)",
+        "tags": [
+          "Administración"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nombre_usuario": {
+                    "type": "string"
+                  },
+                  "identificacion": {
+                    "type": "string"
+                  },
+                  "correo_usuario": {
+                    "type": "string"
+                  },
+                  "password_usuario": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Created"
+          }
+        }
+      }
+    },
+    "/admin/usuarios/{id}": {
+      "delete": {
+        "summary": "Eliminar un usuario por ID (solo admin)",
+        "tags": [
+          "Administración"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Deleted"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Registrar un nuevo usuario",
+        "tags": [
+          "Autenticación"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nombre_usuario": {
+                    "type": "string"
+                  },
+                  "identificacion": {
+                    "type": "string"
+                  },
+                  "correo_usuario": {
+                    "type": "string"
+                  },
+                  "password_usuario": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Created"
+          },
+          "400": {
+            "description": "Error al registrar usuario"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Iniciar sesión",
+        "tags": [
+          "Autenticación"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "correo_usuario": {
+                    "type": "string"
+                  },
+                  "password_usuario": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Retorna token JWT"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/admin/empenos": {
+      "get": {
+        "summary": "Listar todos los empeños",
+        "tags": [
+          "Empeños"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de empeños obtenida correctamente"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear un nuevo empeño",
+        "tags": [
+          "Empeños"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id_usuario_fk": {
+                    "type": "integer"
+                  },
+                  "valor_total": {
+                    "type": "number"
+                  },
+                  "articulos": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "nombre_articulo": {
+                          "type": "string"
+                        },
+                        "tipo_articulo": {
+                          "type": "string"
+                        },
+                        "valor_estimado": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Created"
+          }
+        }
+      }
+    },
+    "/admin/intereses": {
+      "get": {
+        "summary": "Listar todos los intereses",
+        "tags": [
+          "Intereses"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de intereses obtenida correctamente"
+          }
+        }
+      },
+      "post": {
+        "summary": "Registrar un interés mensual",
+        "tags": [
+          "Intereses"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id_prestamo_fk": {
+                    "type": "integer"
+                  },
+                  "mes_interes": {
+                    "type": "string"
+                  },
+                  "valor_interes": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Created"
+          }
+        }
+      }
+    },
+    "/admin/prestamos": {
+      "get": {
+        "summary": "Listar todos los préstamos",
+        "tags": [
+          "Préstamos"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de préstamos"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear un préstamo para un empeño",
+        "tags": [
+          "Préstamos"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id_empeno_fk": {
+                    "type": "integer"
+                  },
+                  "monto_prestamo": {
+                    "type": "number"
+                  },
+                  "interes_mensual": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Created"
+          }
+        }
+      }
+    },
+    "/admin/reportes/resumen": {
+      "get": {
+        "summary": "Obtener resumen general del sistema",
+        "tags": [
+          "Reportes"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte generado correctamente"
+          }
+        }
+      }
+    },
+    "/admin/reportes/usuarios": {
+      "get": {
+        "summary": "Generar reporte de usuarios",
+        "tags": [
+          "Reportes"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte de usuarios"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Administración",
+      "description": "Gestión de usuarios por el administrador."
+    },
+    {
+      "name": "Autenticación",
+      "description": "Registro e inicio de sesión de usuarios."
+    },
+    {
+      "name": "Empeños",
+      "description": "Registro y gestión de empeños."
+    },
+    {
+      "name": "Intereses",
+      "description": "Cálculo y control de intereses mensuales."
+    },
+    {
+      "name": "Préstamos",
+      "description": "Control de préstamos asociados a empeños."
+    },
+    {
+      "name": "Reportes",
+      "description": "Consultas y reportes del sistema (solo admin)."
+    }
+  ]
+}

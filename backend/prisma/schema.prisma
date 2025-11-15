@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum EstadoUsuario {
+  activo
+  inactivo
+  suspendido
+}
+
+enum EstadoArticulo {
+  empeñado
+  retirado
+  disponible
+}
+
+enum EstadoEmpeño {
+  activo
+  finalizado
+}
+
+enum EstadoPrestamo {
+  pendiente
+  pagado
+  vencido
+}
+
+enum EstadoInteres {
+  generado
+  pendiente
+  pagado
+}
+
+model Usuario {
+  id_usuario_pk      Int            @id @default(autoincrement())
+  nombre_usuario     String
+  identificacion     String         @unique
+  correo_usuario     String         @unique
+  telefono_usuario   String?
+  direccion_usuario  String?
+  password_usuario   String
+  estado             EstadoUsuario   @default(activo)
+  creado_en          DateTime        @default(now())
+  fecha_actualizacion DateTime       @default(now()) @updatedAt
+
+  empeños            Empeño[]
+  roles              UserRole[]
+
+  @@map("usuarios")
+}
+
+model Rol {
+  id_rol_pk          Int             @id @default(autoincrement())
+  nombre_rol         String          @unique
+  descripcion        String?
+
+  permisos           RolePermission[]
+  usuarios           UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id_permiso_pk      Int             @id @default(autoincrement())
+  nombre_permiso     String          @unique
+  descripcion        String?
+
+  roles              RolePermission[]
+
+  @@map("permisos")
+}
+
+model UserRole {
+  id_usuario_fk      Int
+  id_rol_fk          Int
+
+  usuario            Usuario         @relation(fields: [id_usuario_fk], references: [id_usuario_pk])
+  rol                Rol             @relation(fields: [id_rol_fk], references: [id_rol_pk])
+
+  @@id([id_usuario_fk, id_rol_fk])
+  @@map("usuario_roles")
+}
+
+model RolePermission {
+  id_rol_fk          Int
+  id_permiso_fk      Int
+
+  rol                Rol             @relation(fields: [id_rol_fk], references: [id_rol_pk])
+  permiso            Permission      @relation(fields: [id_permiso_fk], references: [id_permiso_pk])
+
+  @@id([id_rol_fk, id_permiso_fk])
+  @@map("rol_permisos")
+}
+
+model Articulo {
+  id_articulo_pk     Int             @id @default(autoincrement())
+  nombre_articulo    String
+  tipo_articulo      String
+  estado             EstadoArticulo  @default(empeñado)
+  valor_estimado     Float
+  creado_en          DateTime        @default(now())
+  fecha_actualizacion DateTime       @default(now()) @updatedAt
+  id_empeno_fk       Int?
+  empeño             Empeño?         @relation(fields: [id_empeno_fk], references: [id_empeno_pk])
+
+  @@map("articulos")
+}
+
+model Empeño {
+  id_empeno_pk       Int             @id @default(autoincrement())
+  id_usuario_fk      Int
+  usuario            Usuario         @relation(fields: [id_usuario_fk], references: [id_usuario_pk])
+  fecha_empeno       DateTime        @default(now())
+  valor_total        Float
+  estado             EstadoEmpeño    @default(activo)
+  articulos          Articulo[]
+  prestamo           Prestamo?
+
+  @@map("empenios")
+}
+
+model Prestamo {
+  id_prestamo_pk     Int             @id @default(autoincrement())
+  id_empeno_fk       Int             @unique
+  empeño             Empeño          @relation(fields: [id_empeno_fk], references: [id_empeno_pk])
+  monto_prestamo     Float
+  interes_mensual    Float
+  fecha_inicio       DateTime        @default(now())
+  fecha_fin          DateTime?
+  estado             EstadoPrestamo  @default(pendiente)
+  intereses          Interes[]
+
+  @@map("prestamos")
+}
+
+model Interes {
+  id_interes_pk      Int             @id @default(autoincrement())
+  id_prestamo_fk     Int
+  prestamo           Prestamo        @relation(fields: [id_prestamo_fk], references: [id_prestamo_pk])
+  mes_interes        String
+  valor_interes      Float
+  estado             EstadoInteres   @default(generado)
+  fecha_calculada    DateTime        @default(now())
+
+  @@map("intereses")
+}
