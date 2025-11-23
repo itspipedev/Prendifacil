@@ -20,11 +20,7 @@ export const crearPrestamo = async (req, res) => {
     });
     if (!empeno) return res.status(404).json({ msg: "Empeño no encontrado" });
 
-    // Evitar duplicado (un empeño = un préstamo)
-    const existePrestamo = await prisma.prestamo.findUnique({
-      where: { id_empeno_fk: Number(id_empeno_fk) },
-    });
-    if (existePrestamo) return res.status(400).json({ msg: "El empeño ya tiene un préstamo asociado" });
+    // Ahora un empeño puede tener múltiples préstamos
 
     // Calcular fecha_fin
     const fechaInicio = new Date();
@@ -50,9 +46,9 @@ export const crearPrestamo = async (req, res) => {
       const mesString = mesInteres.toISOString().slice(0, 7); // YYYY-MM
 
       intereses.push({
-        id_prestamo_fk: nuevoPrestamo.id_prestamo_pk,
+        id_empeno_fk: Number(id_empeno_fk),
         mes_interes: mesString,
-        valor_interes: parseFloat(monto_prestamo) * (parseFloat(interes_mensual) / 100),
+        valor_interes: parseFloat(monto_prestamo) * (empeno.interes_mensual / 100),
         estado: "generado"
       });
     }
@@ -80,7 +76,6 @@ export const listarPrestamos = async (req, res) => {
             },
           },
         },
-        intereses: true,
       },
     });
 
@@ -105,7 +100,6 @@ export const obtenerPrestamoPorId = async (req, res) => {
             articulos: true,
           },
         },
-        intereses: true,
       },
     });
 
@@ -139,8 +133,7 @@ export const actualizarPrestamo = async (req, res) => {
               select: { id_usuario_pk: true, nombre_usuario: true, correo_usuario: true }
             }
           }
-        },
-        intereses: true
+        }
       }
     });
 
@@ -156,7 +149,13 @@ export const eliminarPrestamo = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await prisma.interes.deleteMany({ where: { id_prestamo_fk: Number(id) } });
+    // Obtener el préstamo para saber el id_empeno_fk
+    const prestamo = await prisma.prestamo.findUnique({
+      where: { id_prestamo_pk: Number(id) }
+    });
+    if (!prestamo) return res.status(404).json({ msg: "Préstamo no encontrado" });
+
+    await prisma.interes.deleteMany({ where: { id_empeno_fk: prestamo.id_empeno_fk } });
     await prisma.prestamo.delete({ where: { id_prestamo_pk: Number(id) } });
 
     res.json({ msg: "Préstamo eliminado correctamente" });

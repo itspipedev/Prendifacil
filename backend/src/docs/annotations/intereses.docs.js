@@ -29,7 +29,7 @@
  *           schema:
  *             type: object
  *             properties:
- *               id_prestamo_fk:
+ *               id_empeno_fk:
  *                 type: integer
  *               mes_interes:
  *                 type: string

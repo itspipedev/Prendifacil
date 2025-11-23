@@ -2,14 +2,41 @@ import { verificarToken as verificarTokenJWT } from "../utils/jwt.js";
 import { prisma } from "../config/db.js";
 
 // Verificar token JWT
-export const verificarToken = (req, res, next) => {
+export const verificarToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader) return res.status(401).json({ msg: "Token requerido" });
 
   const token = authHeader.split(" ")[1];
   try {
     const decoded = verificarTokenJWT(token);
-    req.usuario = decoded;
+    req.user = decoded; // Cambiar a req.user para consistencia
+
+    // Obtener permisos del usuario
+    const userRoles = await prisma.userRole.findMany({
+      where: { id_usuario_fk: req.user.id },
+      include: {
+        rol: {
+          include: {
+            permisos: {
+              include: {
+                permiso: true
+              }
+            }
+          }
+        }
+      }
+    });
+
+    const permisos = [];
+    userRoles.forEach(userRole => {
+      userRole.rol.permisos.forEach(rp => {
+        if (!permisos.includes(rp.permiso.nombre_permiso)) {
+          permisos.push(rp.permiso.nombre_permiso);
+        }
+      });
+    });
+    req.user.permisos = permisos;
+
     next();
   } catch (error) {
     return res.status(401).json({ msg: "Token inválido o expirado" });
@@ -23,13 +50,13 @@ export const protegerRuta = verificarToken;
 export const verificarPermiso = (permisoRequerido) => {
   return async (req, res, next) => {
     try {
-      if (!req.usuario) {
+      if (!req.user) {
         return res.status(401).json({ msg: "Usuario no autenticado" });
       }
 
       // Obtener roles del usuario
       const userRoles = await prisma.userRole.findMany({
-        where: { id_usuario_fk: req.usuario.id },
+        where: { id_usuario_fk: req.user.id },
         include: {
           rol: {
             include: {
@@ -64,12 +91,12 @@ export const verificarPermiso = (permisoRequerido) => {
 export const verificarRol = (rolRequerido) => {
   return async (req, res, next) => {
     try {
-      if (!req.usuario) {
+      if (!req.user) {
         return res.status(401).json({ msg: "Usuario no autenticado" });
       }
 
       const userRoles = await prisma.userRole.findMany({
-        where: { id_usuario_fk: req.usuario.id },
+        where: { id_usuario_fk: req.user.id },
         include: { rol: true }
       });
 
@@ -91,13 +118,13 @@ export const verificarRol = (rolRequerido) => {
 export const verificarAccesoABAC = (recurso, accion) => {
   return async (req, res, next) => {
     try {
-      if (!req.usuario) {
+      if (!req.user) {
         return res.status(401).json({ msg: "Usuario no autenticado" });
       }
 
       // Lógica ABAC básica: admin puede todo, usuarios solo sus propios recursos
       const userRoles = await prisma.userRole.findMany({
-        where: { id_usuario_fk: req.usuario.id },
+        where: { id_usuario_fk: req.user.id },
         include: { rol: true }
       });
 
@@ -108,7 +135,7 @@ export const verificarAccesoABAC = (recurso, accion) => {
       }
 
       // Para recursos específicos, verificar propiedad
-      if (recurso === 'usuario' && req.params.id && parseInt(req.params.id) !== req.usuario.id) {
+      if (recurso === 'usuario' && req.params.id && parseInt(req.params.id) !== req.user.id) {
         return res.status(403).json({ msg: "Acceso denegado: solo puedes acceder a tus propios datos" });
       }
 
@@ -116,7 +143,7 @@ export const verificarAccesoABAC = (recurso, accion) => {
         const empeno = await prisma.empeño.findUnique({
           where: { id_empeno_pk: parseInt(req.params.id) }
         });
-        if (empeno && empeno.id_usuario_fk !== req.usuario.id) {
+        if (empeno && empeno.id_usuario_fk !== req.user.id) {
           return res.status(403).json({ msg: "Acceso denegado: solo puedes acceder a tus propios empeños" });
         }
       }

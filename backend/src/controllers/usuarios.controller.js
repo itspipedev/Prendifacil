@@ -4,13 +4,20 @@ import bcrypt from "bcryptjs";
 // Listar todos los usuarios con filtros y paginación
 export const listarUsuarios = async (req, res) => {
   try {
-    const { nombre, identificacion, estado, page = 1, limit = 10 } = req.query;
+    const { nombre, identificacion, estado, page = 1, limit = 10, q } = req.query;
     const skip = (page - 1) * limit;
 
     const where = {};
-    if (nombre) where.nombre_usuario = { contains: nombre };
-    if (identificacion) where.identificacion = { contains: identificacion };
-    if (estado) where.estado = estado;
+    if (q) {
+      where.OR = [
+        { nombre_usuario: { contains: q, mode: 'insensitive' } },
+        { identificacion: { contains: q, mode: 'insensitive' } }
+      ];
+    } else {
+      if (nombre) where.nombre_usuario = { contains: nombre, mode: 'insensitive' };
+      if (identificacion) where.identificacion = { contains: identificacion, mode: 'insensitive' };
+      if (estado) where.estado = estado;
+    }
 
     const usuarios = await prisma.usuario.findMany({
       where,
@@ -18,6 +25,11 @@ export const listarUsuarios = async (req, res) => {
         roles: {
           include: {
             rol: true
+          }
+        },
+        permissions: {
+          include: {
+            permiso: true
           }
         }
       },
@@ -56,6 +68,11 @@ export const obtenerUsuarioPorId = async (req, res) => {
             rol: true
           }
         },
+        permissions: {
+          include: {
+            permiso: true
+          }
+        },
         empeños: {
           include: {
             articulos: true,
@@ -69,7 +86,14 @@ export const obtenerUsuarioPorId = async (req, res) => {
       return res.status(404).json({ msg: "Usuario no encontrado" });
     }
 
-    res.status(200).json(usuario);
+    // Formatear respuesta similar al auth controller
+    const userResponse = {
+      ...usuario,
+      roles: usuario.roles.map(ur => ur.rol.nombre_rol),
+      permissions: usuario.permissions.map(up => up.permiso.nombre_permiso)
+    };
+
+    res.status(200).json(userResponse);
   } catch (error) {
     console.error("Error al obtener usuario:", error);
     res.status(500).json({ error: error.message });
@@ -79,7 +103,7 @@ export const obtenerUsuarioPorId = async (req, res) => {
 // Crear usuario
 export const crearUsuario = async (req, res) => {
   try {
-    const { nombre_usuario, identificacion, correo_usuario, password_usuario, telefono_usuario, direccion_usuario, estado, roles } = req.body;
+    const { nombre_usuario, identificacion, correo_usuario, password_usuario, telefono_usuario, direccion_usuario, avatar, estado, roles, permisos } = req.body;
 
     // Validaciones
     if (!nombre_usuario || !identificacion || !correo_usuario || !password_usuario) {
@@ -103,6 +127,7 @@ export const crearUsuario = async (req, res) => {
         correo_usuario,
         telefono_usuario,
         direccion_usuario,
+        avatar,
         password_usuario: hash,
         estado: estado || "activo"
       }
@@ -120,6 +145,18 @@ export const crearUsuario = async (req, res) => {
       }
     }
 
+    // Asignar permisos si se proporcionan
+    if (permisos && Array.isArray(permisos)) {
+      for (const permisoId of permisos) {
+        await prisma.userPermission.create({
+          data: {
+            id_usuario_fk: nuevoUsuario.id_usuario_pk,
+            id_permiso_fk: permisoId
+          }
+        });
+      }
+    }
+
     res.status(201).json({ msg: "Usuario creado correctamente", usuario: nuevoUsuario });
   } catch (error) {
     console.error("Error al crear usuario:", error);
@@ -131,7 +168,8 @@ export const crearUsuario = async (req, res) => {
 export const actualizarUsuario = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nombre_usuario, identificacion, correo_usuario, telefono_usuario, direccion_usuario, estado, password_usuario, roles } = req.body;
+    req.body = req.body || {};
+    const { nombre_usuario = '', identificacion = '', correo_usuario = '', telefono_usuario = '', direccion_usuario = '', avatar = '', estado = '', password_usuario = '', roles = [], permisos = [] } = req.body;
 
     const data = {};
 
@@ -148,6 +186,7 @@ export const actualizarUsuario = async (req, res) => {
     }
     if (telefono_usuario !== undefined) data.telefono_usuario = telefono_usuario;
     if (direccion_usuario !== undefined) data.direccion_usuario = direccion_usuario;
+    if (avatar !== undefined) data.avatar = avatar;
     if (estado) data.estado = estado;
     if (password_usuario) data.password_usuario = await bcrypt.hash(password_usuario, 10);
 
@@ -168,6 +207,23 @@ export const actualizarUsuario = async (req, res) => {
           data: {
             id_usuario_fk: Number(id),
             id_rol_fk: rolId
+          }
+        });
+      }
+    }
+
+    // Actualizar permisos si se proporcionan
+    if (permisos && Array.isArray(permisos)) {
+      // Eliminar permisos existentes
+      await prisma.userPermission.deleteMany({
+        where: { id_usuario_fk: Number(id) }
+      });
+      // Agregar nuevos permisos
+      for (const permisoId of permisos) {
+        await prisma.userPermission.create({
+          data: {
+            id_usuario_fk: Number(id),
+            id_permiso_fk: permisoId
           }
         });
       }
@@ -220,8 +276,8 @@ export const buscarUsuarios = async (req, res) => {
     const usuarios = await prisma.usuario.findMany({
       where: {
         OR: [
-          { nombre_usuario: { contains: q } },
-          { identificacion: { contains: q } }
+          { nombre_usuario: { contains: q, mode: 'insensitive' } },
+          { identificacion: { contains: q, mode: 'insensitive' } }
         ]
       },
       include: {
@@ -237,6 +293,142 @@ export const buscarUsuarios = async (req, res) => {
     res.status(200).json(usuarios);
   } catch (error) {
     console.error("Error al buscar usuarios:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Actualizar perfil del usuario actual
+export const actualizarPerfil = async (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ message: 'No autorizado' });
+  }
+  try {
+    req.body = req.body || {};
+    const userId = req.user.id_usuario_pk;
+    const { nombre_usuario = '', correo_usuario = '', telefono_usuario = '', direccion_usuario = '' } = req.body;
+
+    // Validaciones básicas
+    if (nombre_usuario && nombre_usuario.length < 2) {
+      return res.status(400).json({ msg: "El nombre debe tener al menos 2 caracteres" });
+    }
+    if (telefono_usuario && !/^\d*$/.test(telefono_usuario)) {
+      return res.status(400).json({ msg: "El teléfono debe contener solo números" });
+    }
+
+    const data = {};
+
+    if (nombre_usuario) data.nombre_usuario = nombre_usuario;
+    if (correo_usuario) {
+      const existe = await prisma.usuario.findUnique({ where: { correo_usuario } });
+      if (existe && existe.id_usuario_pk !== userId) return res.status(409).json({ msg: "El correo ya está registrado" });
+      data.correo_usuario = correo_usuario;
+    }
+    if (telefono_usuario !== undefined) data.telefono_usuario = telefono_usuario;
+    if (direccion_usuario !== undefined) data.direccion_usuario = direccion_usuario;
+
+    // Manejar cambio de contraseña si se proporcionan los campos
+    if (req.body.current_password && req.body.new_password && req.body.confirm_password) {
+      if (req.body.new_password !== req.body.confirm_password) {
+        return res.status(400).json({ msg: "Las contraseñas no coinciden" });
+      }
+      if (req.body.new_password.length < 6) {
+        return res.status(400).json({ msg: "La nueva contraseña debe tener al menos 6 caracteres" });
+      }
+      const user = await prisma.usuario.findUnique({ where: { id_usuario_pk: userId } });
+      if (!user) {
+        return res.status(404).json({ msg: "Usuario no encontrado" });
+      }
+      const isValid = await bcrypt.compare(req.body.current_password, user.password_usuario);
+      if (!isValid) {
+        return res.status(400).json({ msg: "Contraseña actual incorrecta" });
+      }
+      data.password_usuario = await bcrypt.hash(req.body.new_password, 10);
+    }
+
+    // Manejar avatar si se subió
+    if (req.file) {
+      data.avatar = `/uploads/avatars/${req.file.filename}`;
+    }
+
+    const actualizado = await prisma.usuario.update({
+      where: { id_usuario_pk: userId },
+      data
+    });
+
+    res.status(200).json({ msg: "Perfil actualizado correctamente", usuario: actualizado });
+  } catch (error) {
+    console.error("Error al actualizar perfil:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+// Asignar permiso directo a usuario
+export const asignarPermisoAUsuario = async (req, res) => {
+  try {
+    const { id } = req.params; // id del usuario
+    const { id_permiso } = req.body;
+
+    if (!id_permiso) {
+      return res.status(400).json({ msg: "Campo requerido: id_permiso" });
+    }
+
+    // Verificar si ya está asignado
+    const existe = await prisma.userPermission.findUnique({
+      where: {
+        id_usuario_fk_id_permiso_fk: {
+          id_usuario_fk: Number(id),
+          id_permiso_fk: Number(id_permiso)
+        }
+      }
+    });
+
+    if (existe) {
+      return res.status(409).json({ msg: "El permiso ya está asignado a este usuario" });
+    }
+
+    const asignacion = await prisma.userPermission.create({
+      data: {
+        id_usuario_fk: Number(id),
+        id_permiso_fk: Number(id_permiso)
+      }
+    });
+
+    res.status(201).json({ msg: "Permiso asignado al usuario correctamente", asignacion });
+  } catch (error) {
+    console.error("Error al asignar permiso al usuario:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Desasignar permiso directo de usuario
+export const desasignarPermisoDeUsuario = async (req, res) => {
+  try {
+    const { id, id_permiso } = req.params; // id del usuario y id del permiso
+
+    const asignacion = await prisma.userPermission.findUnique({
+      where: {
+        id_usuario_fk_id_permiso_fk: {
+          id_usuario_fk: Number(id),
+          id_permiso_fk: Number(id_permiso)
+        }
+      }
+    });
+
+    if (!asignacion) {
+      return res.status(404).json({ msg: "Asignación no encontrada" });
+    }
+
+    await prisma.userPermission.delete({
+      where: {
+        id_usuario_fk_id_permiso_fk: {
+          id_usuario_fk: Number(id),
+          id_permiso_fk: Number(id_permiso)
+        }
+      }
+    });
+
+    res.status(200).json({ msg: "Permiso desasignado del usuario correctamente" });
+  } catch (error) {
+    console.error("Error al desasignar permiso del usuario:", error);
     res.status(500).json({ error: error.message });
   }
 };

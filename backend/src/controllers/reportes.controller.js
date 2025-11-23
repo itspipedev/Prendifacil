@@ -7,13 +7,12 @@ export const prestamosPorUsuario = async (req, res) => {
     const { id_usuario } = req.params;
 
     const usuario = await prisma.usuario.findUnique({
-      where: { id_usuario_pk: Number(id_usuario) },
+      where: { identificacion: id_usuario },
       include: {
         empeños: {
           include: {
-            prestamo: {
-              include: { intereses: true },
-            },
+            prestamos: true,
+            intereses: true,
           },
         },
       },
@@ -22,13 +21,13 @@ export const prestamosPorUsuario = async (req, res) => {
     if (!usuario) return res.status(404).json({ msg: "Usuario no encontrado" });
 
     const prestamos = usuario.empeños
-      .map((e) => e.prestamo)
+      .flatMap((e) => e.prestamos)
       .filter((p) => p !== null);
 
     const totalPrestamos = prestamos.length;
     const totalPrestado = prestamos.reduce((acc, p) => acc + p.monto_prestamo, 0);
-    const totalIntereses = prestamos.reduce(
-      (acc, p) => acc + p.intereses.reduce((a, i) => a + i.valor_interes, 0),
+    const totalIntereses = usuario.empeños.reduce(
+      (acc, e) => acc + e.intereses.reduce((a, i) => a + i.valor_interes, 0),
       0
     );
 
@@ -53,7 +52,7 @@ export const gananciasTotales = async (req, res) => {
     });
 
     res.json({
-      totalGanancias: intereses._sum.valor_interes || 0,
+      totalGanancias: Number(intereses._sum.valor_interes) || 0,
     });
   } catch (error) {
     console.error("Error en gananciasTotales:", error);
@@ -80,13 +79,17 @@ export const resumenMensual = async (req, res) => {
             },
           },
         },
-        include: { intereses: true },
+        include: {
+          empeño: {
+            include: { intereses: true }
+          }
+        },
       });
 
       const totalPrestamos = prestamos.length;
       const montoTotal = prestamos.reduce((acc, p) => acc + p.monto_prestamo, 0);
       const totalIntereses = prestamos.reduce(
-        (acc, p) => acc + p.intereses.reduce((a, i) => a + i.valor_interes, 0),
+        (acc, p) => acc + p.empeño.intereses.reduce((a, i) => a + i.valor_interes, 0),
         0
       );
 
@@ -110,7 +113,7 @@ export const resumenPrestamosActivos = async (req, res) => {
   try {
     const prestamosActivos = await prisma.prestamo.findMany({
       where: {
-        estado: { in: ['pendiente', 'pagado'] } // Considerar activos si no vencidos
+        estado: 'pendiente' // Solo préstamos pendientes son considerados activos
       },
       include: {
         empeño: {
@@ -160,7 +163,7 @@ export const ingresosPorInteresesMensuales = async (req, res) => {
 
     const ingresosMensuales = intereses.map(item => ({
       mes: item.mes_interes,
-      total_ingresos: item._sum.valor_interes || 0
+      total_ingresos: Number(item._sum.valor_interes) || 0
     }));
 
     res.json({
@@ -176,29 +179,15 @@ export const ingresosPorInteresesMensuales = async (req, res) => {
 // Cantidad de empeños por tipo de artículo
 export const empenosPorTipoArticulo = async (req, res) => {
   try {
-    const resultado = await prisma.articulo.groupBy({
-      by: ['tipo_articulo'],
-      where: {
-        empeño: {
-          isNot: null
-        }
-      },
-      _count: {
-        id_articulo_pk: true
-      },
-      orderBy: {
-        _count: {
-          id_articulo_pk: 'desc'
-        }
-      }
-    });
+    const resultado = await prisma.$queryRaw`
+      SELECT tipo_articulo, COUNT(DISTINCT id_empeno_fk) as cantidad_empenos
+      FROM articulos
+      WHERE id_empeno_fk IS NOT NULL
+      GROUP BY tipo_articulo
+      ORDER BY cantidad_empenos DESC
+    `;
 
-    const reporte = resultado.map(item => ({
-      tipo_articulo: item.tipo_articulo,
-      cantidad_empenos: item._count.id_articulo_pk
-    }));
-
-    res.json(reporte);
+    res.json(resultado.map(item => ({ ...item, cantidad_empenos: Number(item.cantidad_empenos) })));
   } catch (error) {
     console.error("Error en empenosPorTipoArticulo:", error);
     res.status(500).json({ error: error.message });
@@ -208,19 +197,16 @@ export const empenosPorTipoArticulo = async (req, res) => {
 // Historial de empeños por usuario
 export const historialEmpenosPorUsuario = async (req, res) => {
   try {
-    const { id_usuario } = req.params;
+    const { identificacion } = req.params;
 
     const usuario = await prisma.usuario.findUnique({
-      where: { id_usuario_pk: Number(id_usuario) },
+      where: { identificacion: identificacion },
       include: {
         empeños: {
           include: {
             articulos: true,
-            prestamo: {
-              include: {
-                intereses: true
-              }
-            }
+            prestamos: true,
+            intereses: true
           },
           orderBy: {
             fecha_empeno: 'desc'
@@ -239,12 +225,8 @@ export const historialEmpenosPorUsuario = async (req, res) => {
       valor_total: empeno.valor_total,
       estado: empeno.estado,
       articulos: empeno.articulos,
-      prestamo: empeno.prestamo ? {
-        monto_prestamo: empeno.prestamo.monto_prestamo,
-        interes_mensual: empeno.prestamo.interes_mensual,
-        estado: empeno.prestamo.estado,
-        intereses: empeno.prestamo.intereses
-      } : null
+      prestamos: empeno.prestamos,
+      intereses: empeno.intereses
     }));
 
     res.json({
@@ -257,6 +239,39 @@ export const historialEmpenosPorUsuario = async (req, res) => {
     });
   } catch (error) {
     console.error("Error en historialEmpenosPorUsuario:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Usuarios con empeños
+export const usuariosConEmpenos = async (req, res) => {
+  try {
+    const usuarios = await prisma.usuario.findMany({
+      select: {
+        id_usuario_pk: true,
+        nombre_usuario: true,
+        identificacion: true,
+        _count: {
+          select: {
+            empeños: true
+          }
+        }
+      },
+      orderBy: {
+        nombre_usuario: 'asc'
+      }
+    });
+
+    const usuariosFormateados = usuarios.map(usuario => ({
+      id: usuario.id_usuario_pk,
+      nombre: usuario.nombre_usuario,
+      identificacion: usuario.identificacion,
+      total_empenos: usuario._count.empeños
+    }));
+
+    res.json(usuariosFormateados);
+  } catch (error) {
+    console.error("Error en usuariosConEmpenos:", error);
     res.status(500).json({ error: error.message });
   }
 };

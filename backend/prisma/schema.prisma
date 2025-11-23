@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
+  url      = "file:./dev.db"
 }
 
 enum EstadoUsuario {
@@ -43,13 +43,16 @@ model Usuario {
   correo_usuario     String         @unique
   telefono_usuario   String?
   direccion_usuario  String?
+  avatar             String?
   password_usuario   String
+  token_jwt          String?
   estado             EstadoUsuario   @default(activo)
   creado_en          DateTime        @default(now())
   fecha_actualizacion DateTime       @default(now()) @updatedAt
 
   empeños            Empeño[]
   roles              UserRole[]
+  permissions        UserPermission[]
 
   @@map("usuarios")
 }
@@ -71,6 +74,7 @@ model Permission {
   descripcion        String?
 
   roles              RolePermission[]
+  users              UserPermission[]
 
   @@map("permisos")
 }
@@ -97,15 +101,25 @@ model RolePermission {
   @@map("rol_permisos")
 }
 
+model UserPermission {
+  id_usuario_fk      Int
+  id_permiso_fk      Int
+
+  usuario            Usuario         @relation(fields: [id_usuario_fk], references: [id_usuario_pk])
+  permiso            Permission      @relation(fields: [id_permiso_fk], references: [id_permiso_pk])
+
+  @@id([id_usuario_fk, id_permiso_fk])
+  @@map("usuario_permisos")
+}
 model Articulo {
   id_articulo_pk     Int             @id @default(autoincrement())
   nombre_articulo    String
   tipo_articulo      String
   estado             EstadoArticulo  @default(empeñado)
-  valor_estimado     Float
   creado_en          DateTime        @default(now())
   fecha_actualizacion DateTime       @default(now()) @updatedAt
   id_empeno_fk       Int?
+
   empeño             Empeño?         @relation(fields: [id_empeno_fk], references: [id_empeno_pk])
 
   @@map("articulos")
@@ -119,29 +133,28 @@ model Empeño {
   valor_total        Float
   estado             EstadoEmpeño    @default(activo)
   articulos          Articulo[]
-  prestamo           Prestamo?
+  prestamos          Prestamo[]
+  intereses          Interes[]
 
   @@map("empenios")
 }
 
 model Prestamo {
   id_prestamo_pk     Int             @id @default(autoincrement())
-  id_empeno_fk       Int             @unique
+  id_empeno_fk       Int
   empeño             Empeño          @relation(fields: [id_empeno_fk], references: [id_empeno_pk])
   monto_prestamo     Float
-  interes_mensual    Float
   fecha_inicio       DateTime        @default(now())
   fecha_fin          DateTime?
   estado             EstadoPrestamo  @default(pendiente)
-  intereses          Interes[]
 
   @@map("prestamos")
 }
 
 model Interes {
   id_interes_pk      Int             @id @default(autoincrement())
-  id_prestamo_fk     Int
-  prestamo           Prestamo        @relation(fields: [id_prestamo_fk], references: [id_prestamo_pk])
+  id_empeno_fk       Int
+  empeño             Empeño          @relation(fields: [id_empeno_fk], references: [id_empeno_pk])
   mes_interes        String
   valor_interes      Float
   estado             EstadoInteres   @default(generado)

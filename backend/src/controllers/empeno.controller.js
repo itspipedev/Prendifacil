@@ -1,9 +1,9 @@
 import { prisma } from "../config/db.js";
 
-// Crear un empeño con sus artículos
+// Crear un empeño con sus artículos y generar préstamo automáticamente
 export const crearEmpeno = async (req, res) => {
   try {
-    const { id_usuario_fk, articulos } = req.body;
+    const { id_usuario_fk, articulos, valor_total, tasa_interes_mensual = 5, meses_duracion = 6 } = req.body;
 
     // Validar que exista el usuario
     const usuario = await prisma.usuario.findUnique({
@@ -11,22 +11,45 @@ export const crearEmpeno = async (req, res) => {
     });
     if (!usuario) return res.status(404).json({ msg: "Usuario no encontrado" });
 
-    // Calcular valor total automáticamente sumando los valores estimados de los artículos
-    const valor_total = articulos.reduce((total, articulo) => total + parseFloat(articulo.valor_estimado), 0);
+    if (!valor_total || valor_total <= 0) return res.status(400).json({ msg: "Valor total requerido y debe ser positivo" });
+
+    // Separar artículos existentes y nuevos
+    const existingIds = articulos.filter(a => a.id_articulo_pk && a.id_articulo_pk !== '').map(a => a.id_articulo_pk);
+    const newArticulos = articulos.filter(a => !a.id_articulo_pk || a.id_articulo_pk === '');
+
+    // Obtener artículos existentes y validar
+    let existingArticulos = [];
+    if (existingIds.length > 0) {
+      existingArticulos = await prisma.articulo.findMany({
+        where: { id_articulo_pk: { in: existingIds } }
+      });
+
+      // Verificar que todos los artículos existen
+      if (existingArticulos.length !== existingIds.length) {
+        return res.status(404).json({ msg: "Uno o más artículos existentes no encontrados" });
+      }
+
+      // Validar que no estén ya empeñados
+      const empeñados = existingArticulos.filter(a => a.estado === "empeñado");
+      if (empeñados.length > 0) {
+        return res.status(400).json({ msg: "Uno o más artículos ya están empeñados" });
+      }
+    }
 
     // Crear el empeño
     const nuevoEmpeno = await prisma.empeño.create({
       data: {
         id_usuario_fk: Number(id_usuario_fk),
-        valor_total,
+        valor_total: parseFloat(valor_total),
+        interes_mensual: parseFloat(tasa_interes_mensual),
         estado: "activo",
         articulos: {
-          create: articulos.map((a) => ({
+          create: newArticulos.map((a) => ({
             nombre_articulo: a.nombre_articulo,
             tipo_articulo: a.tipo_articulo,
-            valor_estimado: a.valor_estimado,
             estado: "empeñado"
           })),
+          connect: existingIds.map(id => ({ id_articulo_pk: id }))
         },
       },
       include: {
@@ -41,7 +64,53 @@ export const crearEmpeno = async (req, res) => {
       },
     });
 
-    res.status(201).json({ msg: "Empeño creado exitosamente", nuevoEmpeno });
+    // Actualizar estado de artículos existentes conectados
+    if (existingIds.length > 0) {
+      await prisma.articulo.updateMany({
+        where: { id_articulo_pk: { in: existingIds } },
+        data: { estado: "empeñado" }
+      });
+    }
+
+    // Generar préstamo automáticamente
+    const montoPrestamo = parseFloat(valor_total) * 0.8; // 80% del valor total
+    const fechaInicio = new Date();
+    const fechaFin = new Date(fechaInicio);
+    fechaFin.setMonth(fechaFin.getMonth() + meses_duracion);
+
+    const nuevoPrestamo = await prisma.prestamo.create({
+      data: {
+        id_empeno_fk: nuevoEmpeno.id_empeno_pk,
+        monto_prestamo: montoPrestamo,
+        fecha_inicio: fechaInicio,
+        fecha_fin: fechaFin,
+        estado: "pendiente"
+      },
+    });
+
+    // Generar intereses mensuales automáticamente
+    const intereses = [];
+    for (let i = 1; i <= meses_duracion; i++) {
+      const mesInteres = new Date(fechaInicio);
+      mesInteres.setMonth(mesInteres.getMonth() + i);
+      const mesString = mesInteres.toISOString().slice(0, 7); // YYYY-MM
+
+      intereses.push({
+        id_empeno_fk: nuevoEmpeno.id_empeno_pk,
+        mes_interes: mesString,
+        valor_interes: montoPrestamo * (5 / 100), // 5% mensual
+        estado: "generado",
+        fecha_calculada: new Date()
+      });
+    }
+
+    for (const interes of intereses) {
+      await prisma.interes.create({
+        data: interes
+      });
+    }
+
+    res.status(201).json({ msg: "Empeño y préstamo creados exitosamente", nuevoEmpeno, nuevoPrestamo });
   } catch (error) {
     console.error("Error al crear empeño:", error);
     res.status(500).json({ error: error.message });
@@ -61,7 +130,8 @@ export const listarEmpenos = async (req, res) => {
           },
         },
         articulos: true,
-        prestamo: true,
+        prestamos: true,
+        intereses: true,
       },
     });
     res.json(empenos);
@@ -76,7 +146,9 @@ export const listarEmpenosDisponibles = async (req, res) => {
   try {
     const empenos = await prisma.empeño.findMany({
       where: {
-        prestamo: null, // Solo empeños sin préstamo
+        prestamos: {
+          none: {} // Solo empeños sin préstamos
+        },
         estado: 'activo'
       },
       include: {
@@ -113,7 +185,8 @@ export const obtenerEmpenoPorId = async (req, res) => {
           },
         },
         articulos: true,
-        prestamo: true,
+        prestamos: true,
+        intereses: true,
       },
     });
 
@@ -130,11 +203,70 @@ export const obtenerEmpenoPorId = async (req, res) => {
 export const actualizarEmpeno = async (req, res) => {
   try {
     const { id } = req.params;
-    const { valor_total, estado } = req.body;
+    const { valor_total, estado, articulos, meses_duracion, tasa_interes_mensual } = req.body;
+
+    // Obtener el empeño actual
+    const currentEmpeno = await prisma.empeño.findUnique({
+      where: { id_empeno_pk: Number(id) },
+      include: { articulos: true }
+    });
+    if (!currentEmpeno) return res.status(404).json({ msg: "Empeño no encontrado" });
 
     const data = {};
-    if (valor_total !== undefined) data.valor_total = valor_total;
     if (estado) data.estado = estado;
+
+    if (articulos) {
+      // Desconectar artículos actuales
+      const currentArticuloIds = currentEmpeno.articulos.map(a => a.id_articulo_pk);
+      if (currentArticuloIds.length > 0) {
+        await prisma.articulo.updateMany({
+          where: { id_articulo_pk: { in: currentArticuloIds } },
+          data: { id_empeno_fk: null, estado: "disponible" }
+        });
+      }
+
+      // Separar artículos existentes y nuevos
+      const existingIds = articulos.filter(a => a.id_articulo_pk && a.id_articulo_pk !== '').map(a => a.id_articulo_pk);
+      const newArticulos = articulos.filter(a => !a.id_articulo_pk || a.id_articulo_pk === '');
+
+      // Obtener artículos existentes y validar
+      let existingArticulos = [];
+      if (existingIds.length > 0) {
+        existingArticulos = await prisma.articulo.findMany({
+          where: { id_articulo_pk: { in: existingIds } }
+        });
+
+        // Verificar que todos los artículos existen
+        if (existingArticulos.length !== existingIds.length) {
+          return res.status(404).json({ msg: "Uno o más artículos existentes no encontrados" });
+        }
+
+        // Validar que no estén ya empeñados
+        const empeñados = existingArticulos.filter(a => a.estado === "empeñado");
+        if (empeñados.length > 0) {
+          return res.status(400).json({ msg: "Uno o más artículos ya están empeñados" });
+        }
+      }
+
+      // Calcular valor total
+      const calculatedValorTotal = newArticulos.reduce((total, articulo) => total + parseFloat(articulo.valor_estimado), 0) +
+                                   existingArticulos.reduce((total, articulo) => total + articulo.valor_estimado, 0);
+      data.valor_total = calculatedValorTotal;
+
+      // Actualizar artículos
+      data.articulos = {
+        create: newArticulos.map((a) => ({
+          nombre_articulo: a.nombre_articulo,
+          tipo_articulo: a.tipo_articulo,
+          valor_estimado: parseFloat(a.valor_estimado),
+          estado: "empeñado"
+        })),
+        connect: existingIds.map(id => ({ id_articulo_pk: id }))
+      };
+    } else {
+      // Si no se proporcionan artículos, usar valor_total si se proporciona
+      if (valor_total !== undefined) data.valor_total = valor_total;
+    }
 
     const actualizado = await prisma.empeño.update({
       where: { id_empeno_pk: Number(id) },
@@ -148,13 +280,126 @@ export const actualizarEmpeno = async (req, res) => {
             correo_usuario: true
           }
         },
-        prestamo: true
+        prestamos: true
       }
     });
+
+    // Actualizar estado de artículos existentes conectados
+    if (articulos) {
+      const existingIds = articulos.filter(a => a.id_articulo_pk).map(a => a.id_articulo_pk);
+      if (existingIds.length > 0) {
+        await prisma.articulo.updateMany({
+          where: { id_articulo_pk: { in: existingIds } },
+          data: { estado: "empeñado" }
+        });
+      }
+    }
+
+    // Nota: Lógica para actualizar préstamos removida ya que ahora un empeño puede tener múltiples préstamos
+    // Si se necesita actualizar préstamos específicos, hacerlo desde el controlador de préstamos
 
     res.json({ msg: "Empeño actualizado correctamente", actualizado });
   } catch (error) {
     console.error("Error al actualizar empeño:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Agregar un préstamo a un empeño existente
+export const agregarPrestamoAEmpeño = async (req, res) => {
+  try {
+    const { id } = req.params; // id del empeño
+    const { monto_prestamo, meses } = req.body;
+
+    // Validaciones
+    if (!monto_prestamo || !meses) {
+      return res.status(400).json({ msg: "Campos requeridos: monto_prestamo, meses" });
+    }
+
+    if (monto_prestamo <= 0 || meses <= 0) {
+      return res.status(400).json({ msg: "Valores deben ser positivos" });
+    }
+
+    // Verificar que el empeño existe
+    const empeno = await prisma.empeño.findUnique({
+      where: { id_empeno_pk: Number(id) },
+    });
+    if (!empeno) return res.status(404).json({ msg: "Empeño no encontrado" });
+
+    // Calcular fecha_fin
+    const fechaInicio = new Date();
+    const fechaFin = new Date(fechaInicio);
+    fechaFin.setMonth(fechaFin.getMonth() + meses);
+
+    const nuevoPrestamo = await prisma.prestamo.create({
+      data: {
+        id_empeno_fk: Number(id),
+        monto_prestamo: parseFloat(monto_prestamo),
+        fecha_inicio: fechaInicio,
+        fecha_fin: fechaFin,
+        estado: "pendiente"
+      },
+    });
+
+    // Generar intereses mensuales automáticamente usando la tasa del empeño
+    const intereses = [];
+    for (let i = 1; i <= meses; i++) {
+      const mesInteres = new Date(fechaInicio);
+      mesInteres.setMonth(mesInteres.getMonth() + i);
+      const mesString = mesInteres.toISOString().slice(0, 7); // YYYY-MM
+
+      intereses.push({
+        id_empeno_fk: Number(id),
+        mes_interes: mesString,
+        valor_interes: parseFloat(monto_prestamo) * (empeno.interes_mensual / 100),
+        estado: "generado"
+      });
+    }
+
+    await prisma.interes.createMany({
+      data: intereses
+    });
+
+    res.status(201).json({ msg: "Préstamo agregado al empeño exitosamente", nuevoPrestamo });
+  } catch (error) {
+    console.error("Error al agregar préstamo al empeño:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Agregar un artículo a un empeño existente
+export const agregarArticuloAEmpeño = async (req, res) => {
+  try {
+    const { id } = req.params; // id del empeño
+    const { nombre_articulo, tipo_articulo, valor_estimado } = req.body;
+
+    // Validaciones
+    if (!nombre_articulo || !tipo_articulo || !valor_estimado) {
+      return res.status(400).json({ msg: "Campos requeridos: nombre_articulo, tipo_articulo, valor_estimado" });
+    }
+
+    if (valor_estimado <= 0) {
+      return res.status(400).json({ msg: "El valor estimado debe ser positivo" });
+    }
+
+    // Verificar que el empeño existe
+    const empeno = await prisma.empeño.findUnique({
+      where: { id_empeno_pk: Number(id) },
+    });
+    if (!empeno) return res.status(404).json({ msg: "Empeño no encontrado" });
+
+    const nuevoArticulo = await prisma.articulo.create({
+      data: {
+        nombre_articulo,
+        tipo_articulo,
+        estado: "empeñado",
+        id_empeno_fk: Number(id)
+      },
+    });
+
+    res.status(201).json({ msg: "Artículo agregado al empeño exitosamente", nuevoArticulo });
+  } catch (error) {
+    console.error("Error al agregar artículo al empeño:", error);
     res.status(500).json({ error: error.message });
   }
 };

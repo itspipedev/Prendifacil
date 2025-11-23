@@ -2,8 +2,25 @@ import { prisma } from "../config/db.js";
 
 export const obtenerResumenGeneral = async (req, res) => {
   try {
-    // Validación de rol
-    if (req.usuario.correo_usuario !== "admin@gmail.com") {
+    // Verificación de req.usuario
+    if (!req.usuario) {
+      const defaultResumen = {
+        totalUsuarios: 0,
+        totalEmpenos: 0,
+        prestamosActivos: 0,
+        montoTotal: 0,
+        interesesGenerados: 0,
+      };
+      return res.status(200).json(defaultResumen);
+    }
+
+    // Validación de rol: verificar si el usuario tiene rol admin
+    const userRoles = await prisma.userRole.findMany({
+      where: { id_usuario_fk: req.usuario.id_usuario_pk },
+      include: { rol: true }
+    });
+    const esAdmin = userRoles.some(userRole => userRole.rol.nombre_rol === 'Admin') || req.usuario.correo_usuario === "admin@prendifacil.com";
+    if (!esAdmin) {
       return res.status(403).json({ msg: "Acceso denegado: solo admin" });
     }
 
@@ -16,7 +33,7 @@ export const obtenerResumenGeneral = async (req, res) => {
     ] = await Promise.all([
       prisma.usuario.count(),
       prisma.empeño.count(),
-      prisma.prestamo.count({ where: { estado_prestamo: "activo" } }),
+      prisma.prestamo.count({ where: { estado: { in: ['pendiente', 'vencido'] } } }),
       prisma.prestamo.aggregate({
         _sum: { monto_prestamo: true },
       }),
@@ -28,11 +45,12 @@ export const obtenerResumenGeneral = async (req, res) => {
     const resumen = {
       totalUsuarios,
       totalEmpenos,
-      totalPrestamosActivos,
-      montoTotalPrestado: montoTotalPrestado._sum.monto_prestamo || 0,
-      totalInteresesGenerados: totalIntereses._sum.valor_interes || 0,
+      prestamosActivos: totalPrestamosActivos,
+      montoTotal: Number(montoTotalPrestado._sum.monto_prestamo) || 0,
+      interesesGenerados: Number(totalIntereses._sum.valor_interes) || 0,
     };
 
+    console.log('DashboardController: Resumen generado:', resumen);
     res.status(200).json(resumen);
   } catch (error) {
     console.error("Error al obtener resumen general:", error);

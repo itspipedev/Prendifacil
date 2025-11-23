@@ -7,7 +7,8 @@ import {
   resumenPrestamosActivos,
   ingresosPorInteresesMensuales,
   empenosPorTipoArticulo,
-  historialEmpenosPorUsuario
+  historialEmpenosPorUsuario,
+  usuariosConEmpenos
 } from "../controllers/reportes.controller.js";
 
 const router = express.Router();
@@ -16,7 +17,7 @@ const router = express.Router();
 router.use(verificarToken);
 
 // Reportes existentes
-router.get("/usuario/:id_usuario", prestamosPorUsuario);
+router.get("/usuario/:identificacion", prestamosPorUsuario);
 router.get("/ganancias", gananciasTotales);
 router.get("/mensual", resumenMensual);
 
@@ -24,6 +25,7 @@ router.get("/mensual", resumenMensual);
 router.get("/resumen", resumenPrestamosActivos);
 router.get("/ingresos-mensuales", ingresosPorInteresesMensuales);
 router.get("/empenos-por-tipo", empenosPorTipoArticulo);
-router.get("/historial-empenos/:id_usuario", historialEmpenosPorUsuario);
+router.get("/historial-empenos/:identificacion", historialEmpenosPorUsuario);
+router.get("/usuarios-con-empenos", usuariosConEmpenos);
 
 export default router;

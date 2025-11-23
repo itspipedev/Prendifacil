@@ -9,6 +9,8 @@ import swaggerSpec from "./docs/swagger.js";
 import authRoutes from "./routes/auth.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import usuariosRoutes from "./routes/usuarios.routes.js";
+import permissionsRoutes from "./routes/permissions.routes.js";
+import rolesRoutes from "./routes/roles.routes.js";
 import articulosRoutes from "./routes/articulos.routes.js";
 import empenoRoutes from "./routes/empeno.routes.js";
 import prestamoRoutes from "./routes/prestamo.routes.js";
@@ -20,6 +22,9 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Servir archivos estáticos de uploads
+app.use('/uploads', express.static('uploads'));
 
 // =========================
 //  Documentación API
@@ -60,6 +65,8 @@ app.use("/docs/scalar", (req, res, next) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/usuarios", usuariosRoutes);
+app.use("/api/permissions", permissionsRoutes);
+app.use("/api/roles", rolesRoutes);
 app.use("/api/articulos", articulosRoutes);
 app.use("/api", empenoRoutes);
 app.use("/api", prestamoRoutes);
