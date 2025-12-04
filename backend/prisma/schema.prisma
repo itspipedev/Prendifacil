@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider = "mysql"
+  url      = env("DATABASE_URL")
 }
 
 enum EstadoUsuario {
@@ -115,7 +115,9 @@ model Articulo {
   id_articulo_pk     Int             @id @default(autoincrement())
   nombre_articulo    String
   tipo_articulo      String
+  valor_estimado     Float           @default(0)
   estado             EstadoArticulo  @default(empeñado)
+  imagen_url         String?
   creado_en          DateTime        @default(now())
   fecha_actualizacion DateTime       @default(now()) @updatedAt
   id_empeno_fk       Int?

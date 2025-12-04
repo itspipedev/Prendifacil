@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import { authService } from '../services/authService';
-import { userService } from '../services/userService';
+import { authService } from '../modules/auth/services/authService';
+import { userService } from '../modules/usuarios/services/userService';
 import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
@@ -37,15 +37,24 @@ export const AuthProvider = ({ children }) => {
   };
 
   const refreshUserData = async () => {
-    if (user?.id) {
+    if (user?.id_usuario_pk) {
       try {
-        const response = await userService.getUserById(user.id);
+        const response = await userService.getUserById(user.id_usuario_pk);
         setUser(response.data);
         setRoles(response.data.roles || []);
         setPermissions(response.data.permissions || []);
       } catch (error) {
         console.error('Error refreshing user data:', error);
       }
+    }
+  };
+
+  const updateUserState = (userData) => {
+    if (userData) {
+      console.log('AuthContext: Updating user state directly:', userData);
+      setUser(userData);
+      setRoles(userData.roles || []);
+      setPermissions(userData.permissions || []);
     }
   };
 
@@ -131,6 +140,7 @@ export const AuthProvider = ({ children }) => {
     register,
     logout,
     refreshUserData,
+    updateUserState,
     hasPermission,
   };
 

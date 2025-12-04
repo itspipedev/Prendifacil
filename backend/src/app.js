@@ -5,18 +5,19 @@ import swaggerUi from "swagger-ui-express";
 import { apiReference } from "@scalar/express-api-reference";
 import swaggerSpec from "./docs/swagger.js";
 
-// Importar rutas
-import authRoutes from "./routes/auth.routes.js";
-import adminRoutes from "./routes/admin.routes.js";
-import usuariosRoutes from "./routes/usuarios.routes.js";
-import permissionsRoutes from "./routes/permissions.routes.js";
-import rolesRoutes from "./routes/roles.routes.js";
-import articulosRoutes from "./routes/articulos.routes.js";
-import empenoRoutes from "./routes/empeno.routes.js";
-import prestamoRoutes from "./routes/prestamo.routes.js";
-import interesRoutes from "./routes/interes.routes.js";
-import dashboardRoutes from "./routes/dashboard.routes.js";
-import reportesRoutes from "./routes/reportes.routes.js";
+// Import routes from modules
+import authRoutes from "./modules/auth/routes/auth.routes.js";
+import adminRoutes from "./modules/admin/routes/admin.routes.js";
+import usuariosRoutes from "./modules/usuarios/routes/usuarios.routes.js";
+import permissionsRoutes from "./modules/permissions/routes/permissions.routes.js";
+import rolesRoutes from "./modules/roles/routes/roles.routes.js";
+import articulosRoutes from "./modules/articulos/routes/articulos.routes.js";
+import empenoRoutes from "./modules/empenos/routes/empenos.routes.js";
+import prestamoRoutes from "./modules/prestamos/routes/prestamos.routes.js";
+import interesRoutes from "./modules/intereses/routes/intereses.routes.js";
+import dashboardRoutes from "./modules/dashboard/routes/dashboard.routes.js";
+import reportesRoutes from "./modules/reportes/routes/reportes.routes.js";
+import pagosRoutes from "./modules/pagos/routes/pagos.routes.js";
 
 const app = express();
 
@@ -36,9 +37,9 @@ app.use("/docs/swagger", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 // Exportar copia del spec
 try {
   fs.writeFileSync("./swagger_output.json", JSON.stringify(swaggerSpec, null, 2));
-  console.log(" Spec exportado correctamente a swagger_output.json");
+  console.log("Spec exportado correctamente a swagger_output.json");
 } catch (err) {
-  console.error(" No se pudo exportar el spec:", err.message);
+  console.error("No se pudo exportar el spec:", err.message);
 }
 
 // Scalar UI (moderno)
@@ -51,10 +52,10 @@ app.use("/docs/scalar", (req, res, next) => {
     return apiReference({
       theme: "purple",
       layout: "modern",
-      spec, //  Carga el spec desde el archivo generado
+      spec, // Carga el spec desde el archivo generado
     })(req, res, next);
   } catch (err) {
-    console.error(" Error al cargar spec para Scalar:", err.message);
+    console.error("Error al cargar spec para Scalar:", err.message);
     res.status(500).send("Error al cargar documentación Scalar");
   }
 });
@@ -73,5 +74,6 @@ app.use("/api", prestamoRoutes);
 app.use("/api/intereses", interesRoutes);
 app.use("/api/admin", dashboardRoutes);
 app.use("/api/reportes", reportesRoutes);
+app.use("/api/pagos", pagosRoutes);
 
 export default app;

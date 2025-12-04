@@ -3,8 +3,7 @@ import app from "./app.js";
 
 dotenv.config(); 
 
-const PORT = process.env.PORT || 4000;
-
-app.listen(PORT, () => {
+const PORT = process.env.PORT || 3001;
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
 });

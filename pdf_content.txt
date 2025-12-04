@@ -1,0 +1,156 @@
+1
+ 
+ CENTRO DE GESTIÓN Y DESARROLLO SOSTENIBLE 
+SURCOLOMBIANO  
+INSTRUCTIVO PARA LA EJECUCIÓN DE LA FPI  
+ 
+                                                                           Documento No Controlado                                            FPI-FO-01 - V 1                                                                                 
+Programa de Formación:  Análisis y Desarrollo de S oftware.  
+ 
+ID ficha:  2925484  
+ 
+Competencia:  Desarrollar la solución de software de acuerdo con el diseño y metodologías de 
+desarrollo.  
+ 
+Resultado de Aprendizaje:  Crear componentes front -end del software de acuerdo con el diseño.  
+ 
+Actividad de Aprendizaje  : AA2 -  Crear componentes, rutas,  gestión de estados, 
+formularios, efectos y peticiones   haciendo uso de framework  de React . 
+ 
+ 
+Instructivo : EA2 - Taller  de caso de estudio para la construcción de forntend con el uso 
+de la librería de React y tailwind  
+ 
+ 
+(Actividad Individual)  
+ 
+Descripción de la 
+Actividad  Presentación : 
+ 
+La prendería  PrendiFácil  requiere un sistema web que permita gestionar los  
+empeños de artículos , los usuarios , los préstamos realizados , y los  intereses 
+generados  por cada operación. El objetivo principal es automatizar el control 
+financiero, generar reportes de ganancias mensuales y facilitar el seguimiento de 
+los artículos empeñados.  
+ 
+ 
+Flujo de trabajo sugerido  
+1. Se registra el  usuario . 
+2. Se crea un  empeño , vinculando el usuario y los  artículos . 
+3. Se genera un  préstamo  por el valor del empeño.  
+4. Cada mes, el sistema calcula los  intereses  asociados.  
+5. Los administradores pueden consu ltar reportes y exportarlos.  
+Mode lo de la base de datos:  
+ 
+ 
+ 
+
+=== PAGE {} ===
+
+2
+ 
+ CENTRO DE GESTIÓN Y DESARROLLO SOSTENIBLE 
+SURCOLOMBIANO  
+INSTRUCTIVO PARA LA EJECUCIÓN DE LA FPI  
+ 
+                                                                           Documento No Controlado                                            FPI-FO-01 - V 1                                                                                 
+ 
+ 
+ 
+Listado de recursos, 
+materiales, 
+equipos, 
+herramientas  Guía de aprendizaje  
+Diapositivas  AA2 
+Equipo de computo  
+ 
+Tipo de Evidencia  Desempeño   
+ Conocimiento   
+ Producto  X No produce 
+entrega de 
+evidencia   
+Producto y Forma de 
+Entrega  Producto : 
+ 
+Crear un Dashboard  que permita acceder  a cada uno de  los modulos:  
+1. Módulo de Usuarios  
+• CRUD completo de usuarios.  
+• Búsqueda por nombre o identifi cación.  
+• Validación de duplicados.  
+2. Módulo de Empeños  
+• Registro de nuevos empeños.  
+• Asociación de artículos al empeño.  
+• Cálculo automático de interés según meses.  
+
+
+=== PAGE {} ===
+
+3
+ 
+ CENTRO DE GESTIÓN Y DESARROLLO SOSTENIBLE 
+SURCOLOMBIANO  
+INSTRUCTIVO PARA LA EJECUCIÓN DE LA FPI  
+ 
+                                                                           Documento No Controlado                                            FPI-FO-01 - V 1                                                                                 
+3. Módulo de Artículos  
+• CRUD de artículos y tipos.  
+• Asociación de artículos a un empeño.  
+• Contro l del estado (empeñado / retirado).  
+4. Módulo de Préstamos  
+• Registro de préstamos por empeño.  
+• Cálculo de intereses mensuales.  
+• Actualización del estado del préstamo.  
+5. Módulo de Intereses  
+• Registro automático de intereses mensuales.  
+• Generación de reportes de intereses acumulados.  
+• Historial por cliente o por mes.  
+6. Reportes y estadísticas  
+• Reporte 1:  Total de préstamos activos y su valor total.  
+• Reporte 2:  Ingresos por intereses mensuales (gráfico de barras).  
+• Reporte 3:  Cantidad de empeños por tipo de artículo (gráfico 
+circular).  
+• Reporte 4:  Historial de empeños por usuario (tabla exportable a 
+PDF/Excel).  
+Ejemplo de gráficas (con Recharts)  
+1. Ganancias mensuales por intereses:  
+o Eje X → Mes  
+o Eje Y → Valor total de intereses  
+o Tipo: <BarChart>  
+ 
+Tecnologías a utilizar : 
+ 
+Componente  Tecnología  
+Frontend  React + Vite + TailwindCSS +  heroui  
+Backend  Node.js + Express   
+Base de datos  MySQL  
+ORM  Prisma  
+
+=== PAGE {} ===
+
+4
+ 
+ CENTRO DE GESTIÓN Y DESARROLLO SOSTENIBLE 
+SURCOLOMBIANO  
+INSTRUCTIVO PARA LA EJECUCIÓN DE LA FPI  
+ 
+                                                                           Documento No Controlado                                            FPI-FO-01 - V 1                                                                                 
+Reportes  jsPDF  
+Gráficas  Recharts  
+ 
+ 
+ 
+Nota : El ejerc icio se debe desarrollar de manera  individual  
+ 
+ 
+Forma de Entrega : Se debe comprimir el proyecto y subir junto con el 
+instrumento de evaluación firmad o por el instructor al driver suministrado por el 
+instructor.  
+ 
+ 
+Fecha de Inicio:  24/10/202 5 
+Fecha de Fin:  14/11/202 5 
+Intensidad /duración  32 horas  
+ 
+ 
+ 
+ 
