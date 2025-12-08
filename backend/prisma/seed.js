@@ -95,7 +95,7 @@ async function main() {
   }
 
   // Usuario: permisos limitados (ver, crear empeños, etc.)
-  const userPerms = ['crear_empenos', 'ver_empenos', 'actualizar_empenos', 'ver_articulos', 'crear_articulos', 'actualizar_articulos', 'ver_prestamos', 'crear_prestamos', 'actualizar_prestamos', 'ver_intereses', 'gestionar_intereses', 'ver_reportes'];
+  const userPerms = ['ver_usuarios', 'crear_empenos', 'ver_empenos', 'actualizar_empenos', 'ver_articulos', 'crear_articulos', 'actualizar_articulos', 'ver_prestamos', 'crear_prestamos', 'actualizar_prestamos', 'ver_intereses', 'gestionar_intereses', 'ver_reportes'];
   for (const permName of userPerms) {
     const perm = createdPermissions.find(p => p.nombre_permiso === permName);
     if (perm) {

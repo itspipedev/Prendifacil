@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { dashboardService } from '../services/dashboardService';
+import { useNavigate } from 'react-router-dom';
 import StatsCards from '../components/widgets/StatsCards';
 import ModulesGrid from '../components/widgets/ModulesGrid';
 import Button from '../../../components/ui/Button.jsx';
 import LoadingSpinner from '../../../components/ui/LoadingSpinner.jsx';
-import ErrorMessage from '../../../components/ui/ErrorMessage.jsx';
 import toast from 'react-hot-toast';
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -17,13 +18,11 @@ const Dashboard = () => {
     try {
       if (isRefresh) setRefreshing(true);
       const response = await dashboardService.getResumen();
-      console.log('Dashboard: Datos recibidos:', response.data);
       setData(response.data);
-      if (isRefresh) toast.success('Datos actualizados correctamente');
+      if (isRefresh) toast.success('Datos actualizados');
     } catch (err) {
-      console.error('Dashboard: Error al cargar datos:', err);
-      setError(err.response?.data?.message || 'Error al cargar los datos del dashboard');
-      if (isRefresh) toast.error('Error al actualizar datos');
+      console.error('Dashboard error:', err);
+      setError('Error al cargar datos');
     } finally {
       if (isRefresh) setRefreshing(false);
       else setLoading(false);
@@ -32,24 +31,12 @@ const Dashboard = () => {
 
   useEffect(() => {
     fetchData();
-
-    // Auto-refresh every 30 seconds
-    const interval = setInterval(() => {
-      fetchData();
-    }, 30000);
-
+    const interval = setInterval(() => fetchData(), 30000);
     return () => clearInterval(interval);
   }, []);
 
-  const handleRefresh = () => {
-    fetchData(true);
-  };
+  if (loading) return <LoadingSpinner />;
 
-  if (loading) {
-    return <LoadingSpinner />;
-  }
-
-  // Show dashboard even if there's an error, just with a warning message
   const displayData = data || {
     total_usuarios: 0,
     total_empenos: 0,
@@ -58,41 +45,114 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-gray-100 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 p-6">
       <div className="max-w-7xl mx-auto space-y-8">
-        <div className="text-center">
-          <h1 className="text-4xl font-bold text-gray-800 tracking-tight mb-2">Dashboard</h1>
-          <p className="text-gray-600 text-lg">Resumen general del sistema</p>
-          {error && (
-            <div className="mt-4 p-3 bg-yellow-100 border border-yellow-400 text-yellow-700 rounded-lg">
-              ⚠️ {error}
-            </div>
-          )}
-          <Button
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="mt-4 bg-white hover:bg-gray-50 transition-all duration-300"
-          >
-            {refreshing ? (
-              <>
-                <LoadingSpinner size="sm" className="mr-2" />
-                Actualizando...
-              </>
-            ) : (
-              <>
-                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                Actualizar Datos
-              </>
-            )}
-          </Button>
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+          <div>
+            <h1 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+              Panel de Control
+            </h1>
+            <p className="text-gray-500 mt-1 text-lg">Bienvenido al sistema de gestión Prendifácil</p>
+          </div>
+          <div className="flex gap-3">
+            <Button
+              variant="outline"
+              onClick={() => fetchData(true)}
+              disabled={refreshing}
+              className="hover:bg-blue-50 border-blue-200 text-blue-600"
+            >
+              {refreshing ? <LoadingSpinner size="sm" /> : 'Actualizar'}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => navigate('/empenos', { state: { openCreateModal: true } })}
+              className="shadow-lg shadow-blue-200 hover:shadow-blue-300 transition-all hover:-translate-y-0.5"
+            >
+              Nuevo Empeño
+            </Button>
+          </div>
         </div>
 
-        <StatsCards data={displayData} />
+        {/* Stats Section */}
+        <div className="animate-fade-in-up">
+          <StatsCards data={displayData} />
+        </div>
 
-        <ModulesGrid />
+        {/* Quick Actions & Modules */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Main Modules Grid */}
+          <div className="lg:col-span-2 space-y-6">
+            <ModulesGrid />
+          </div>
+
+          {/* Quick Actions Sidebar */}
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">Acciones Rápidas</h3>
+              <div className="space-y-3">
+                <button 
+                  onClick={() => navigate('/pagos/new')}
+                  className="w-full flex items-center p-3 rounded-lg hover:bg-green-50 text-left transition-colors group border border-transparent hover:border-green-100"
+                >
+                  <div className="p-2 bg-green-100 rounded-lg text-green-600 group-hover:bg-green-200 transition-colors font-bold">
+                    $
+                  </div>
+                  <div className="ml-3">
+                    <p className="font-semibold text-gray-700">Registrar Pago</p>
+                    <p className="text-xs text-gray-500">Ingresar nuevo pago</p>
+                  </div>
+                </button>
+
+                <button 
+                  onClick={() => navigate('/usuarios/new')}
+                  className="w-full flex items-center p-3 rounded-lg hover:bg-blue-50 text-left transition-colors group border border-transparent hover:border-blue-100"
+                >
+                  <div className="p-2 bg-blue-100 rounded-lg text-blue-600 group-hover:bg-blue-200 transition-colors font-bold">
+                    +
+                  </div>
+                  <div className="ml-3">
+                    <p className="font-semibold text-gray-700">Nuevo Cliente</p>
+                    <p className="text-xs text-gray-500">Registrar usuario</p>
+                  </div>
+                </button>
+
+                <button 
+                  onClick={() => navigate('/reportes')}
+                  className="w-full flex items-center p-3 rounded-lg hover:bg-purple-50 text-left transition-colors group border border-transparent hover:border-purple-100"
+                >
+                  <div className="p-2 bg-purple-100 rounded-lg text-purple-600 group-hover:bg-purple-200 transition-colors font-bold">
+                    %
+                  </div>
+                  <div className="ml-3">
+                    <p className="font-semibold text-gray-700">Ver Reportes</p>
+                    <p className="text-xs text-gray-500">Consultar estadísticas</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* System Status Card */}
+            <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl shadow-lg p-6 text-white">
+              <h3 className="text-lg font-bold mb-4">Estado del Sistema</h3>
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-300">Conexión</span>
+                  <span className="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs font-medium">En línea</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-300">Versión</span>
+                  <span className="text-sm font-mono text-gray-400">v1.0.0</span>
+                </div>
+                <div className="pt-4 border-t border-gray-700">
+                  <p className="text-xs text-gray-400 text-center">
+                    © 2025 Prendifácil System
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

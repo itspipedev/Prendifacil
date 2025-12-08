@@ -6,6 +6,10 @@ import PermissionGate from '../../../components/PermissionGate';
 import UsersFilter from '../components/widgets/UsersFilter';
 import UsersTable from '../components/widgets/UsersTable';
 import ChangeRolesModal from '../components/widgets/ChangeRolesModal';
+import UserFormModal from '../components/widgets/UserFormModal';
+import RoleFormModal from '../components/widgets/RoleFormModal';
+import PermissionFormModal from '../components/widgets/PermissionFormModal';
+import UserDetailModal from '../components/widgets/UserDetailModal';
 
 import { useState } from 'react';
 import RolesList from '../pages/RolesListComponent';
@@ -13,6 +17,11 @@ import PermissionsList from '../pages/PermissionsList';
 
 const UsersFeature = () => {
   const [activeTab, setActiveTab] = useState('users');
+  const [userModal, setUserModal] = useState({ open: false, user: null });
+  const [roleModal, setRoleModal] = useState({ open: false, role: null });
+  const [permissionModal, setPermissionModal] = useState({ open: false, permission: null });
+  const [userDetailModal, setUserDetailModal] = useState({ open: false, user: null });
+
   const {
     users,
     loading,
@@ -36,15 +45,44 @@ const UsersFeature = () => {
     handleChangeRoles,
     handleRoleToggle,
     handleSaveRoles,
-    navigate
+    navigate,
+    fetchUsers // Assuming this exists or I need to trigger a refresh
   } = useUsers();
 
-  const handleView = (user) => {
-    navigate(`/usuarios/${user.id_usuario_pk}`);
+  // Handlers for User Modal
+  const handleNewUser = () => setUserModal({ open: true, user: null });
+  const handleUserSuccess = () => {
+    fetchUsers(currentPage, searchTerm); // Refresh list
+    setUserModal({ open: false, user: null });
   };
 
-  const handleEdit = (user) => {
-    navigate(`/usuarios/${user.id_usuario_pk}/editar`);
+  // Handlers for Role Modal
+  const handleNewRole = () => setRoleModal({ open: true, role: null });
+  const handleEditRole = (role) => setRoleModal({ open: true, role });
+  const handleRoleSuccess = () => {
+    // We might need to refresh roles list here. 
+    // Since RolesList fetches its own data, we might need to pass a refresh trigger or key.
+    // For now, let's just close the modal. The list might not update automatically without a refresh mechanism.
+    // A simple way is to force re-render of RolesList by changing a key, or passing a callback if RolesList supports it.
+    // Let's assume RolesList will refetch if we mount it again or we can pass a ref. 
+    // Actually, simpler: pass a `refresh` prop or key to RolesList.
+    setRoleModal({ open: false, role: null });
+    // To force refresh, we can toggle a state that is passed as key to RolesList
+    setRefreshRoles(prev => prev + 1);
+  };
+  const [refreshRoles, setRefreshRoles] = useState(0);
+
+  // Handlers for Permission Modal
+  const handleNewPermission = () => setPermissionModal({ open: true, permission: null });
+  const handleEditPermission = (permission) => setPermissionModal({ open: true, permission });
+  const handlePermissionSuccess = () => {
+    setPermissionModal({ open: false, permission: null });
+    setRefreshPermissions(prev => prev + 1);
+  };
+  const [refreshPermissions, setRefreshPermissions] = useState(0);
+
+  const handleView = (user) => {
+    setUserDetailModal({ open: true, user });
   };
 
   if (loading) return <LoadingSpinner />;
@@ -72,7 +110,7 @@ const UsersFeature = () => {
               <PermissionGate permission="crear_usuarios">
                 <Button
                   variant="primary"
-                  onClick={() => navigate('/usuarios/new')}
+                  onClick={handleNewUser}
                   className="transition-all duration-300 hover:scale-105 hover:shadow-lg"
                 >
                   Nuevo Usuario
@@ -83,7 +121,7 @@ const UsersFeature = () => {
               <PermissionGate permission="gestionar_roles">
                 <Button
                   variant="primary"
-                  onClick={() => navigate('/roles/new')}
+                  onClick={handleNewRole}
                   className="transition-all duration-300 hover:scale-105 hover:shadow-lg"
                 >
                   Nuevo Rol
@@ -94,7 +132,7 @@ const UsersFeature = () => {
               <PermissionGate permission="gestionar_permisos">
                 <Button
                   variant="primary"
-                  onClick={() => navigate('/permisos/new')}
+                  onClick={handleNewPermission}
                   className="transition-all duration-300 hover:scale-105 hover:shadow-lg"
                 >
                   Nuevo Permiso
@@ -159,15 +197,28 @@ const UsersFeature = () => {
                 onPageChange={handlePageChange}
                 onView={handleView}
                 onChangeRoles={handleChangeRoles}
-                onEdit={handleEdit}
                 onDelete={(user) => setConfirmDelete({ open: true, user })}
               />
             </>
           )}
 
-          {activeTab === 'roles' && <RolesList embedded={true} />}
+          {activeTab === 'roles' && (
+            <RolesList 
+              embedded={true} 
+              key={refreshRoles}
+              onEdit={handleEditRole}
+              onNew={handleNewRole}
+            />
+          )}
           
-          {activeTab === 'permissions' && <PermissionsList embedded={true} />}
+          {activeTab === 'permissions' && (
+            <PermissionsList 
+              embedded={true} 
+              key={refreshPermissions}
+              onEdit={handleEditPermission}
+              onNew={handleNewPermission}
+            />
+          )}
         </div>
 
         <ConfirmDialog
@@ -186,6 +237,34 @@ const UsersFeature = () => {
           onClose={() => setChangeRolesModal({ open: false, user: null })}
           onSave={handleSaveRoles}
           onRoleToggle={handleRoleToggle}
+        />
+
+        <UserFormModal
+          isOpen={userModal.open}
+          onClose={() => setUserModal({ open: false, user: null })}
+          onSuccess={handleUserSuccess}
+          user={userModal.user}
+        />
+
+        <RoleFormModal
+          isOpen={roleModal.open}
+          onClose={() => setRoleModal({ open: false, role: null })}
+          onSuccess={handleRoleSuccess}
+          role={roleModal.role}
+        />
+
+        <PermissionFormModal
+          isOpen={permissionModal.open}
+          onClose={() => setPermissionModal({ open: false, permission: null })}
+          onSuccess={handlePermissionSuccess}
+          permission={permissionModal.permission}
+        />
+
+        <UserDetailModal
+          isOpen={userDetailModal.open}
+          onClose={() => setUserDetailModal({ open: false, user: null })}
+          user={userDetailModal.user}
+          onSuccess={handleUserSuccess}
         />
       </div>
     </div>

@@ -80,8 +80,31 @@ export const cambiarRolesUsuario = async (req, res) => {
 // Obtener todos los usuarios
 export const listarUsuarios = async (req, res) => {
   try {
+    const { page = 1, limit = 10, q, estado } = req.query;
+    const skip = (Number(page) - 1) * Number(limit);
+
+    // Build where clause
+    const where = {};
+    if (q) {
+      where.OR = [
+        { nombre_usuario: { contains: q, mode: 'insensitive' } },
+        { correo_usuario: { contains: q, mode: 'insensitive' } },
+        { identificacion: { contains: q, mode: 'insensitive' } }
+      ];
+    }
+    if (estado) {
+      where.estado = estado;
+    }
+
+    // Get total count
+    const total = await prisma.usuario.count({ where });
+
+    // Get paginated users
     const usuarios = await prisma.usuario.findMany({
-      orderBy: { id_usuario_pk: "asc" },
+      where,
+      skip,
+      take: Number(limit),
+      orderBy: { id_usuario_pk: "desc" },
       include: {
         roles: {
           include: {
@@ -96,7 +119,21 @@ export const listarUsuarios = async (req, res) => {
       },
     });
 
-    res.status(200).json(usuarios);
+    // Transform usuarios to include role names
+    const usuariosTransformados = usuarios.map(usuario => ({
+      ...usuario,
+      roles: usuario.roles.map(ur => ur.rol.nombre_rol)
+    }));
+
+    res.status(200).json({
+      usuarios: usuariosTransformados,
+      pagination: {
+        total,
+        pages: Math.ceil(total / Number(limit)),
+        currentPage: Number(page),
+        perPage: Number(limit)
+      }
+    });
   } catch (error) {
     console.error("Error al listar usuarios:", error);
     res.status(500).json({ error: error.message });

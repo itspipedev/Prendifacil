@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useEmpenos } from '../hooks/useEmpenos';
 import Button from '../../../components/ui/Button.jsx';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog.jsx';
@@ -5,13 +7,28 @@ import LoadingSpinner from '../../../components/ui/LoadingSpinner.jsx';
 import PermissionGate from '../../../components/PermissionGate';
 import EmpenosFilter from '../components/widgets/EmpenosFilter';
 import EmpenosTable from '../components/widgets/EmpenosTable';
+import EmpenoFormModal from '../components/widgets/EmpenoFormModal';
+import EmpenoDetailModal from '../components/widgets/EmpenoDetailModal';
 
 const EmpenosFeature = () => {
+  const location = useLocation();
+  const [createModal, setCreateModal] = useState(false);
+  const [manageModal, setManageModal] = useState({ open: false, empeno: null });
+
+  useEffect(() => {
+    if (location.state?.openCreateModal) {
+      setCreateModal(true);
+      // Clear state to prevent reopening on refresh (optional, but good practice)
+      window.history.replaceState({}, document.title);
+    }
+  }, [location]);
+
   const {
     empenos,
     loading,
     error,
     searchTerm,
+    setSearchTerm,
     filters,
     currentPage,
     totalPages,
@@ -20,11 +37,23 @@ const EmpenosFeature = () => {
     handleSearch,
     handleFilterChange,
     handlePageChange,
-    handleView,
-    handleEdit,
     handleDelete,
+    fetchEmpenos,
     navigate
   } = useEmpenos();
+
+  const handleNewEmpeno = () => setCreateModal(true);
+  
+  const handleManage = (empeno) => setManageModal({ open: true, empeno });
+  
+  const handleCreateSuccess = () => {
+    fetchEmpenos(currentPage, searchTerm, filters.estado);
+    setCreateModal(false);
+  };
+
+  const handleManageSuccess = () => {
+    fetchEmpenos(currentPage, searchTerm, filters.estado);
+  };
 
   if (loading) return <LoadingSpinner />;
 
@@ -42,14 +71,14 @@ const EmpenosFeature = () => {
             <p className="text-gray-600 mt-2">Administra y supervisa todos los empeños registrados</p>
             {error && (
               <div className="mt-3 p-3 bg-yellow-100 border border-yellow-400 text-yellow-700 rounded-lg text-sm">
-                ⚠️ {error}
+                Error: {error}
               </div>
             )}
           </div>
           <PermissionGate permission="crear_empenos">
             <Button
               variant="primary"
-              onClick={() => navigate('/empenos/new')}
+              onClick={handleNewEmpeno}
               className="shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
             >
               Nuevo Empeño
@@ -61,6 +90,7 @@ const EmpenosFeature = () => {
           searchTerm={searchTerm}
           filters={filters}
           onSearch={handleSearch}
+          setSearchTerm={setSearchTerm}
           onFilterChange={handleFilterChange}
         />
 
@@ -69,8 +99,7 @@ const EmpenosFeature = () => {
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={handlePageChange}
-          onView={handleView}
-          onEdit={handleEdit}
+          onManage={handleManage}
           onDelete={(empeno) => setConfirmDelete({ open: true, empeno })}
         />
 
@@ -80,6 +109,21 @@ const EmpenosFeature = () => {
         message={`¿Estás seguro de que quieres eliminar el empeño de ${confirmDelete.empeno?.usuario?.nombre_usuario}?`}
         onConfirm={() => handleDelete(confirmDelete.empeno)}
         onCancel={() => setConfirmDelete({ open: false, empeno: null })}
+      />
+
+      {/* Create Modal */}
+      <EmpenoFormModal
+        isOpen={createModal}
+        onClose={() => setCreateModal(false)}
+        onSuccess={handleCreateSuccess}
+      />
+
+      {/* Manage Modal */}
+      <EmpenoDetailModal
+        isOpen={manageModal.open}
+        onClose={() => setManageModal({ open: false, empeno: null })}
+        onSuccess={handleManageSuccess}
+        empeno={manageModal.empeno}
       />
       </div>
     </div>

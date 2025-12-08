@@ -54,7 +54,6 @@ export const crearEmpeno = async (req, res) => {
       data: {
         id_usuario_fk: Number(id_usuario_fk),
         valor_total: totalAvaluo, // Avalúo total de los artículos
-        interes_mensual: 0, // Se definirá por préstamo
         estado: "activo",
         articulos: {
           create: newArticulos.map((a) => ({
@@ -102,7 +101,18 @@ export const crearEmpeno = async (req, res) => {
 // Listar todos los empeños
 export const listarEmpenos = async (req, res) => {
   try {
+    const { startDate, endDate } = req.query;
+    const where = {};
+
+    if (startDate && endDate) {
+      where.fecha_empeno = {
+        gte: new Date(startDate),
+        lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+      };
+    }
+
     const empenos = await prisma.empeño.findMany({
+      where,
       include: {
         usuario: {
           select: {
@@ -115,6 +125,9 @@ export const listarEmpenos = async (req, res) => {
         prestamos: true,
         intereses: true,
       },
+      orderBy: {
+        fecha_empeno: 'desc'
+      }
     });
     res.json(empenos);
   } catch (error) {
@@ -167,7 +180,11 @@ export const obtenerEmpenoPorId = async (req, res) => {
           },
         },
         articulos: true,
-        prestamos: true,
+        prestamos: {
+          include: {
+            pagos: true
+          }
+        },
         intereses: true,
       },
     });
@@ -435,6 +452,12 @@ export const agregarPrestamoAEmpeno = async (req, res) => {
   try {
     const { id } = req.params; // ID del empeño
     const { monto_solicitado, tasa_interes_mensual, meses_duracion = 6, observaciones } = req.body;
+    const meses = parseInt(meses_duracion);
+    const tasa = parseFloat(tasa_interes_mensual);
+
+    if (!id || isNaN(Number(id))) {
+      return res.status(400).json({ msg: "ID de empeño inválido" });
+    }
 
     // Validar que exista el empeño
     const empeno = await prisma.empeño.findUnique({
@@ -464,14 +487,14 @@ export const agregarPrestamoAEmpeno = async (req, res) => {
     }
 
     // Validar tasa de interés
-    if (!tasa_interes_mensual || tasa_interes_mensual <= 0) {
+    if (!tasa || tasa <= 0) {
       return res.status(400).json({ msg: "La tasa de interés mensual es requerida y debe ser mayor a 0" });
     }
 
     // Crear el préstamo
     const fechaInicio = new Date();
     const fechaFin = new Date(fechaInicio);
-    fechaFin.setMonth(fechaFin.getMonth() + meses_duracion);
+    fechaFin.setMonth(fechaFin.getMonth() + meses);
 
     const nuevoPrestamo = await prisma.prestamo.create({
       data: {
@@ -479,11 +502,10 @@ export const agregarPrestamoAEmpeno = async (req, res) => {
         monto_prestamo: parseFloat(monto_solicitado),
         fecha_inicio: fechaInicio,
         fecha_fin: fechaFin,
-        estado: "activo",
-        observaciones: observaciones || null
+        estado: "pendiente"
       },
       include: {
-        empeno: {
+        empeño: {
           include: {
             usuario: {
               select: {
@@ -499,16 +521,15 @@ export const agregarPrestamoAEmpeno = async (req, res) => {
 
     // Generar intereses mensuales basados en el monto prestado
     const intereses = [];
-    for (let i = 1; i <= meses_duracion; i++) {
+    for (let i = 1; i <= meses; i++) {
       const mesInteres = new Date(fechaInicio);
       mesInteres.setMonth(mesInteres.getMonth() + i);
       const mesString = mesInteres.toISOString().slice(0, 7); // YYYY-MM
 
       intereses.push({
         id_empeno_fk: Number(id),
-        id_prestamo_fk: nuevoPrestamo.id_prestamo_pk,
         mes_interes: mesString,
-        valor_interes: parseFloat(monto_solicitado) * (parseFloat(tasa_interes_mensual) / 100),
+        valor_interes: parseFloat(monto_solicitado) * (tasa / 100),
         estado: "generado",
         fecha_calculada: new Date()
       });

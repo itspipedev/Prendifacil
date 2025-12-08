@@ -33,9 +33,10 @@ const schema = yup.object({
   permisos: yup.array().of(yup.number()),
 });
 
-const RoleForm = () => {
-  const { id } = useParams();
+const RoleForm = ({ roleId, onSuccess, isModal = false }) => {
+  const { id: paramId } = useParams();
   const navigate = useNavigate();
+  const id = roleId || paramId;
   const isEdit = !!id;
   const [selectedPermissions, setSelectedPermissions] = useState([]);
   const [availablePermissions, setAvailablePermissions] = useState([]);
@@ -106,7 +107,12 @@ const RoleForm = () => {
         await roleService.createRole(roleData);
         toast.success('Rol creado correctamente');
       }
-      navigate('/roles');
+      
+      if (isModal && onSuccess) {
+        onSuccess();
+      } else {
+        navigate('/roles');
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error al guardar rol');
     } finally {
@@ -116,6 +122,71 @@ const RoleForm = () => {
 
   if (loading) return <LoadingSpinner />;
   if (error) return <ErrorMessage message={error} />;
+
+  const content = (
+    <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <FormField
+          label="Nombre del Rol"
+          name="nombre_rol"
+          placeholder="Ingrese el nombre del rol"
+          register={register}
+          errors={errors}
+          required
+          className="transition-all duration-300 focus-within:shadow-md"
+        />
+
+        <FormField
+          label="Descripción"
+          name="descripcion"
+          placeholder="Ingrese una descripción opcional"
+          register={register}
+          errors={errors}
+          className="transition-all duration-300 focus-within:shadow-md"
+        />
+
+        <div className="md:col-span-2 space-y-4">
+          <label className="block text-sm font-semibold text-gray-700">
+            Permisos
+          </label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto">
+            {availablePermissions.map(permission => (
+              <label key={permission.id_permiso_pk} className="flex items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all duration-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedPermissions.includes(permission.id_permiso_pk)}
+                  onChange={() => handlePermissionChange(permission.id_permiso_pk)}
+                  className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
+                />
+                <div className="ml-3">
+                  <span className="text-gray-700 font-medium">{permission.nombre_permiso}</span>
+                  {permission.descripcion && (
+                    <span className="block text-sm text-gray-500">{permission.descripcion}</span>
+                  )}
+                </div>
+              </label>
+            ))}
+          </div>
+          {errors.permisos && (
+            <p className="mt-1 text-sm text-red-600 animate-pulse">{errors.permisos.message}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="pt-6 border-t border-gray-200">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={loading}
+          className="w-full md:w-auto px-8 py-3 transition-all duration-300 hover:scale-105 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {loading ? 'Guardando...' : (isEdit ? 'Actualizar Rol' : 'Crear Rol')}
+        </Button>
+      </div>
+    </form>
+  );
+
+  if (isModal) return content;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-gray-100 p-6">
@@ -129,67 +200,7 @@ const RoleForm = () => {
               {isEdit ? 'Modifica los datos del rol existente' : 'Ingresa los datos para crear un nuevo rol'}
             </p>
           </div>
-
-          <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FormField
-                label="Nombre del Rol"
-                name="nombre_rol"
-                placeholder="Ingrese el nombre del rol"
-                register={register}
-                errors={errors}
-                required
-                className="transition-all duration-300 focus-within:shadow-md"
-              />
-
-              <FormField
-                label="Descripción"
-                name="descripcion"
-                placeholder="Ingrese una descripción opcional"
-                register={register}
-                errors={errors}
-                className="transition-all duration-300 focus-within:shadow-md"
-              />
-
-              <div className="md:col-span-2 space-y-4">
-                <label className="block text-sm font-semibold text-gray-700">
-                  Permisos
-                </label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto">
-                  {availablePermissions.map(permission => (
-                    <label key={permission.id_permiso_pk} className="flex items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all duration-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={selectedPermissions.includes(permission.id_permiso_pk)}
-                        onChange={() => handlePermissionChange(permission.id_permiso_pk)}
-                        className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
-                      />
-                      <div className="ml-3">
-                        <span className="text-gray-700 font-medium">{permission.nombre_permiso}</span>
-                        {permission.descripcion && (
-                          <span className="block text-sm text-gray-500">{permission.descripcion}</span>
-                        )}
-                      </div>
-                    </label>
-                  ))}
-                </div>
-                {errors.permisos && (
-                  <p className="mt-1 text-sm text-red-600 animate-pulse">{errors.permisos.message}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="pt-6 border-t border-gray-200">
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={loading}
-                className="w-full md:w-auto px-8 py-3 transition-all duration-300 hover:scale-105 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Guardando...' : (isEdit ? 'Actualizar Rol' : 'Crear Rol')}
-              </Button>
-            </div>
-          </form>
+          {content}
         </div>
       </div>
     </div>

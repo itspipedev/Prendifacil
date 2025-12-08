@@ -172,15 +172,24 @@ export const obtenerPagosPorPrestamo = async (req, res) => {
 // Obtener todos los pagos (para el módulo de reportes/historial)
 export const obtenerTodosLosPagos = async (req, res) => {
   try {
+    const { startDate, endDate } = req.query;
+    const where = {};
+
+    if (startDate && endDate) {
+      where.fecha_pago = {
+        gte: new Date(startDate),
+        lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+      };
+    }
+
     const pagos = await prisma.pago.findMany({
+      where,
       include: {
         prestamo: {
           include: {
             empeño: {
               include: {
-                usuario: {
-                  select: { nombre_usuario: true, identificacion: true }
-                }
+                usuario: true
               }
             }
           }

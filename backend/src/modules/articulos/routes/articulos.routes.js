@@ -16,8 +16,8 @@ const router = express.Router();
 // All routes require authentication
 router.use(verificarToken);
 
-// List articles (requires 'ver_articulos' permission)
-router.get("/", checkPermission('ver_articulos'), listarArticulos);
+// List articles (requires authentication but no specific permission for now)
+router.get("/", listarArticulos);
 
 // Get articles by type
 router.get("/tipo", checkPermission('ver_articulos'), obtenerArticulosPorTipo);

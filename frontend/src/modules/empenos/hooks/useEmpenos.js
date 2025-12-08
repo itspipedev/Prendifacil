@@ -74,6 +74,7 @@ export const useEmpenos = () => {
     loading,
     error,
     searchTerm,
+    setSearchTerm,
     filters,
     currentPage,
     totalPages,
@@ -85,6 +86,7 @@ export const useEmpenos = () => {
     handleView,
     handleEdit,
     handleDelete,
+    fetchEmpenos,
     navigate
   };
 };

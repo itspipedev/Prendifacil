@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import Modal from '../../../../components/ui/Modal';
 import Button from '../../../../components/ui/Button.jsx';
 import toast from 'react-hot-toast';
+import { empenoService } from '../../services/empenoService';
 
 const AddPrestamoModal = ({ open, onClose, empeno, onSuccess }) => {
   const [loading, setLoading] = useState(false);
-  const { register, handleSubmit, formState: { errors }, reset } = useForm({
+  const { register, handleSubmit, formState: { errors }, reset, watch } = useForm({
     defaultValues: {
       monto_solicitado: '',
       tasa_interes_mensual: 5,
@@ -14,76 +16,71 @@ const AddPrestamoModal = ({ open, onClose, empeno, onSuccess }) => {
     }
   });
 
+  const montoSolicitado = watch('monto_solicitado');
+  const montoSolicitadoNum = parseFloat(montoSolicitado) || 0;
+
   // Calcular monto disponible
   const montoPrestado = empeno?.prestamos?.reduce((sum, p) => sum + p.monto_prestamo, 0) || 0;
-  const montoDisponible = (empeno?.valor_total || 0) - montoPrestado;
+  const cupoDisponible = (empeno?.valor_total || 0) - montoPrestado;
+  const nuevoDisponible = cupoDisponible - montoSolicitadoNum;
 
   const onSubmit = async (data) => {
-    if (parseFloat(data.monto_solicitado) > montoDisponible) {
-      toast.error(`El monto solicitado excede el disponible ($${montoDisponible.toLocaleString()})`);
-      return;
-    }
-
     try {
       setLoading(true);
+      
+      // Prepare payload with correct types
+      const payload = {
+        ...data,
+        monto_solicitado: parseFloat(data.monto_solicitado),
+        tasa_interes_mensual: parseFloat(data.tasa_interes_mensual),
+        meses_duracion: parseInt(data.meses_duracion)
+      };
+
       // Llamar al servicio para agregar préstamo
-      const response = await fetch(`http://localhost:3001/api/empenos/${empeno.id_empeno_pk}/prestamos`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify(data)
-      });
+      const response = await empenoService.addPrestamoToEmpeno(empeno.id_empeno_pk, payload);
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.msg || 'Error al agregar préstamo');
-      }
-
-      const result = await response.json();
+      const result = response.data;
       toast.success('Préstamo agregado exitosamente');
       reset();
       onSuccess(result);
       onClose();
     } catch (error) {
-      toast.error(error.message || 'Error al agregar préstamo');
+      console.error(error);
+      toast.error(error.response?.data?.msg || error.message || 'Error al agregar préstamo');
     } finally {
       setLoading(false);
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-6">
-        <div className="flex justify-between items-center">
-          <h2 className="text-2xl font-bold text-gray-800">Agregar Préstamo</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-600">Avalúo Total:</span>
-              <span className="font-semibold text-gray-800">$ {empeno?.valor_total?.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600">Ya Prestado:</span>
-              <span className="font-semibold text-gray-800">$ {montoPrestado.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between border-t border-blue-300 pt-2">
-              <span className="text-gray-700 font-medium">Disponible:</span>
-              <span className="font-bold text-blue-600 text-lg">$ {montoDisponible.toLocaleString()}</span>
-            </div>
+    <Modal
+      isOpen={open}
+      onClose={onClose}
+      title="Agregar Préstamo"
+      size="lg"
+    >
+      <div className="space-y-6">
+        <div className="grid grid-cols-3 gap-4 mb-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
+          <div className="bg-blue-50 p-4 rounded-lg border border-blue-100">
+            <p className="text-sm text-gray-600 mb-1">Cupo Disponible</p>
+            <p className="text-2xl font-bold text-blue-600">
+              ${cupoDisponible.toLocaleString('es-CO')}
+            </p>
+          </div>
+          <div className="bg-green-50 p-4 rounded-lg border border-green-100">
+            <p className="text-sm text-gray-600 mb-1">Nuevo Préstamo</p>
+            <p className="text-2xl font-bold text-green-600">
+              ${montoSolicitadoNum.toLocaleString('es-CO')}
+            </p>
+          </div>
+          <div className={`p-4 rounded-lg border ${nuevoDisponible < 0 ? 'bg-red-50 border-red-100' : 'bg-purple-50 border-purple-100'}`}>
+            <p className="text-sm text-gray-600 mb-1">Nuevo Disponible</p>
+            <p className={`text-2xl font-bold ${nuevoDisponible < 0 ? 'text-red-600' : 'text-purple-600'}`}>
+              ${nuevoDisponible.toLocaleString('es-CO')}
+            </p>
+            {nuevoDisponible < 0 && (
+              <p className="text-xs text-red-500 mt-1 font-medium">⚠️ Excede el cupo</p>
+            )}
           </div>
         </div>
 
@@ -98,7 +95,7 @@ const AddPrestamoModal = ({ open, onClose, empeno, onSuccess }) => {
               {...register('monto_solicitado', { 
                 required: 'El monto es requerido',
                 min: { value: 1, message: 'El monto debe ser mayor a 0' },
-                max: { value: montoDisponible, message: `No puede exceder $${montoDisponible.toLocaleString()}` }
+                // max validation removed to allow override
               })}
               className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
                 errors.monto_solicitado ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-blue-500'
@@ -168,14 +165,14 @@ const AddPrestamoModal = ({ open, onClose, empeno, onSuccess }) => {
             <Button
               type="submit"
               variant="primary"
-              disabled={loading || montoDisponible <= 0}
+              disabled={loading} // Removed montoDisponible check
             >
               {loading ? 'Agregando...' : 'Agregar Préstamo'}
             </Button>
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 };
 

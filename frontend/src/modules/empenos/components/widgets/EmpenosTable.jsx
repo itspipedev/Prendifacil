@@ -10,8 +10,7 @@ const EmpenosTable = ({
   currentPage,
   totalPages,
   onPageChange,
-  onView,
-  onEdit,
+  onManage,
   onDelete
 }) => {
   const navigate = useNavigate();
@@ -76,52 +75,12 @@ const EmpenosTable = ({
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            variant="outline"
-            onClick={() => onView(empeno)}
+            variant="primary"
+            onClick={() => onManage(empeno)}
             className="hover:scale-105 transition-transform duration-200"
           >
-            Ver
+            Gestionar
           </Button>
-          <PermissionGate permission="crear_prestamos">
-            <Button
-              size="sm"
-              variant="info"
-              onClick={() => {
-                // Navigate to payment registration with first active prestamo
-                const activePrestamo = empeno.prestamos?.find(p => p.estado === 'pendiente');
-                if (activePrestamo) {
-                  navigate(`/pagos/new?prestamoId=${activePrestamo.id_prestamo_pk}`);
-                } else {
-                  navigate('/pagos/new');
-                }
-              }}
-              className="hover:scale-105 transition-transform duration-200"
-              title="Registrar Pago"
-            >
-              💰 Pago
-            </Button>
-          </PermissionGate>
-          <PermissionGate permission="ver_intereses">
-            <Button
-              size="sm"
-              variant="success"
-              onClick={() => navigate(`/intereses?empenoId=${empeno.id_empeno_pk}`)}
-              className="hover:scale-105 transition-transform duration-200"
-              title="Ver Intereses"
-            >
-              📊 Intereses
-            </Button>
-          </PermissionGate>
-          <PermissionGate permission="editar_empenos">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => onEdit(empeno)}
-              className="hover:scale-105 transition-transform duration-200"
-            >
-              Editar
-            </Button>
-          </PermissionGate>
           <PermissionGate permission="eliminar_empenos">
             <Button
               size="sm"
@@ -156,8 +115,7 @@ EmpenosTable.propTypes = {
   currentPage: PropTypes.number.isRequired,
   totalPages: PropTypes.number.isRequired,
   onPageChange: PropTypes.func.isRequired,
-  onView: PropTypes.func.isRequired,
-  onEdit: PropTypes.func.isRequired,
+  onManage: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
 };
 

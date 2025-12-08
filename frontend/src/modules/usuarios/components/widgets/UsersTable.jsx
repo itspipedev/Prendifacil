@@ -51,16 +51,11 @@ const UsersTable = ({
       render: (value, user) => (
         <div className="space-x-2">
           <Button size="sm" variant="outline" onClick={() => onView(user)}>
-            Ver
+            Gestionar
           </Button>
           <PermissionGate permission="gestionar_roles">
             <Button size="sm" variant="info" onClick={() => onChangeRoles(user)}>
               Roles
-            </Button>
-          </PermissionGate>
-          <PermissionGate permission="editar_usuarios">
-            <Button size="sm" variant="secondary" onClick={() => onEdit(user)}>
-              Editar
             </Button>
           </PermissionGate>
           <PermissionGate permission="eliminar_usuarios">

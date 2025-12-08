@@ -9,7 +9,7 @@ export const pagoService = {
     return await api.get(`/pagos/prestamo/${idPrestamo}`);
   },
 
-  getAllPagos: async () => {
-    return await api.get('/pagos');
+  getAllPagos: async (params = {}) => {
+    return await api.get('/pagos', { params });
   }
 };

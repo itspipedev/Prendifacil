@@ -31,9 +31,10 @@ const schema = yup.object({
   descripcion: yup.string(),
 });
 
-const PermissionForm = () => {
-  const { id } = useParams();
+const PermissionForm = ({ permissionId, onSuccess, isModal = false }) => {
+  const { id: paramId } = useParams();
   const navigate = useNavigate();
+  const id = permissionId || paramId;
   const isEdit = !!id;
   const [loading, setLoading] = useState(isEdit);
   const [error, setError] = useState(null);
@@ -79,7 +80,12 @@ const PermissionForm = () => {
         await permissionService.createPermission(data);
         toast.success('Permiso creado correctamente');
       }
-      navigate('/permisos');
+      
+      if (isModal && onSuccess) {
+        onSuccess();
+      } else {
+        navigate('/permisos');
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error al guardar permiso');
     } finally {
@@ -89,6 +95,44 @@ const PermissionForm = () => {
 
   if (loading) return <LoadingSpinner />;
   if (error) return <ErrorMessage message={error} />;
+
+  const content = (
+    <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <FormField
+          label="Nombre del Permiso"
+          name="nombre_permiso"
+          placeholder="Ingrese el nombre del permiso"
+          register={register}
+          errors={errors}
+          required
+          className="transition-all duration-300 focus-within:shadow-md"
+        />
+
+        <FormField
+          label="Descripción"
+          name="descripcion"
+          placeholder="Ingrese una descripción opcional"
+          register={register}
+          errors={errors}
+          className="transition-all duration-300 focus-within:shadow-md"
+        />
+      </div>
+
+      <div className="pt-6 border-t border-gray-200">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={loading}
+          className="w-full md:w-auto px-8 py-3 transition-all duration-300 hover:scale-105 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {loading ? 'Guardando...' : (isEdit ? 'Actualizar Permiso' : 'Crear Permiso')}
+        </Button>
+      </div>
+    </form>
+  );
+
+  if (isModal) return content;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-gray-100 p-6">
@@ -102,40 +146,7 @@ const PermissionForm = () => {
               {isEdit ? 'Modifica los datos del permiso existente' : 'Ingresa los datos para crear un nuevo permiso'}
             </p>
           </div>
-
-          <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FormField
-                label="Nombre del Permiso"
-                name="nombre_permiso"
-                placeholder="Ingrese el nombre del permiso"
-                register={register}
-                errors={errors}
-                required
-                className="transition-all duration-300 focus-within:shadow-md"
-              />
-
-              <FormField
-                label="Descripción"
-                name="descripcion"
-                placeholder="Ingrese una descripción opcional"
-                register={register}
-                errors={errors}
-                className="transition-all duration-300 focus-within:shadow-md"
-              />
-            </div>
-
-            <div className="pt-6 border-t border-gray-200">
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={loading}
-                className="w-full md:w-auto px-8 py-3 transition-all duration-300 hover:scale-105 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Guardando...' : (isEdit ? 'Actualizar Permiso' : 'Crear Permiso')}
-              </Button>
-            </div>
-          </form>
+          {content}
         </div>
       </div>
     </div>

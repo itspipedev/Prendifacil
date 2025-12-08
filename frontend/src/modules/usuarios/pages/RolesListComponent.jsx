@@ -11,7 +11,7 @@ import ErrorMessage from '../../../components/ui/ErrorMessage.jsx';
 import PermissionGate from '../../../components/PermissionGate';
 import toast from 'react-hot-toast';
 
-  const RolesListComponent = ({ embedded = false }) => {
+  const RolesListComponent = ({ embedded = false, onEdit, onNew }) => {
   const navigate = useNavigate();
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +37,9 @@ import toast from 'react-hot-toast';
       setTotalPages(response.data.pagination.pages);
       setCurrentPage(page);
     } catch (err) {
-      setError(err.response?.data?.message || 'Error al cargar roles');
+      console.error('Error fetching roles:', err);
+      const errorMsg = err.response?.data?.msg || err.response?.data?.error || err.response?.data?.message || 'Error al cargar roles';
+      setError(errorMsg);
     } finally {
       if (isPagination) {
         setPaginationLoading(false);
@@ -65,7 +67,19 @@ import toast from 'react-hot-toast';
   };
 
   const handleEdit = (role) => {
-    navigate(`/roles/${role.id_rol_pk}/editar`);
+    if (onEdit) {
+      onEdit(role);
+    } else {
+      navigate(`/roles/${role.id_rol_pk}/editar`);
+    }
+  };
+
+  const handleNew = () => {
+    if (onNew) {
+      onNew();
+    } else {
+      navigate('/roles/new');
+    }
   };
 
   const handleDelete = async (role) => {
@@ -132,7 +146,7 @@ import toast from 'react-hot-toast';
             <PermissionGate permission="gestionar_roles">
               <Button
                 variant="primary"
-                onClick={() => navigate('/roles/new')}
+                onClick={handleNew}
                 className="transition-all duration-300 hover:scale-105 hover:shadow-lg"
               >
                 Nuevo Rol

@@ -4,6 +4,7 @@ import Button from '../../../../components/ui/Button.jsx';
 
 const EmpenosFilter = ({
   searchTerm,
+  setSearchTerm,
   filters,
   onSearch,
   onFilterChange
@@ -35,6 +36,7 @@ const EmpenosFilter = ({
 
 EmpenosFilter.propTypes = {
   searchTerm: PropTypes.string,
+  setSearchTerm: PropTypes.func,
   filters: PropTypes.object.isRequired,
   onSearch: PropTypes.func.isRequired,
   onFilterChange: PropTypes.func.isRequired,

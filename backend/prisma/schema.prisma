@@ -45,7 +45,7 @@ model Usuario {
   direccion_usuario  String?
   avatar             String?
   password_usuario   String
-  token_jwt          String?
+  token_jwt          String?        @db.Text
   estado             EstadoUsuario   @default(activo)
   creado_en          DateTime        @default(now())
   fecha_actualizacion DateTime       @default(now()) @updatedAt
@@ -149,6 +149,7 @@ model Prestamo {
   fecha_inicio       DateTime        @default(now())
   fecha_fin          DateTime?
   estado             EstadoPrestamo  @default(pendiente)
+  pagos              Pago[]
 
   @@map("prestamos")
 }
@@ -163,4 +164,17 @@ model Interes {
   fecha_calculada    DateTime        @default(now())
 
   @@map("intereses")
+}
+
+model Pago {
+  id_pago_pk     Int      @id @default(autoincrement())
+  id_prestamo_fk Int
+  prestamo       Prestamo @relation(fields: [id_prestamo_fk], references: [id_prestamo_pk])
+  monto_pago     Float
+  tipo_pago      String
+  metodo_pago    String
+  notas          String?
+  fecha_pago     DateTime @default(now())
+
+  @@map("pagos")
 }

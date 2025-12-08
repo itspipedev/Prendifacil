@@ -34,6 +34,14 @@ export const interestService = {
     return response;
   },
 
+  // Obtener todos los intereses (con filtros opcionales)
+  async getAllInterests(params = {}) {
+    const queryString = new URLSearchParams(params).toString();
+    const url = queryString ? `/intereses?${queryString}` : '/intereses';
+    const response = await api.get(url);
+    return response;
+  },
+
   // Actualizar interés completo
   async updateInterest(id, interestData) {
     const response = await api.put(`/interes/${id}`, interestData);

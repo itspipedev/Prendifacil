@@ -33,12 +33,15 @@ export const useUsers = () => {
       if (search) params.q = search;
       if (estado) params.estado = estado;
 
-      const response = await userService.getUsers(params);
+      // Use admin endpoint for listing users in the dashboard
+      const response = await userService.getAdminUsers(params);
       setUsers(response.data.usuarios);
       setTotalPages(response.data.pagination.pages);
       setCurrentPage(page);
     } catch (err) {
-      setError(err.response?.data?.message || 'Error al cargar usuarios');
+      console.error('Error fetching users:', err);
+      const errorMsg = err.response?.data?.msg || err.response?.data?.error || err.response?.data?.message || 'Error al cargar usuarios';
+      setError(errorMsg);
     } finally {
       if (isPagination) {
         setPaginationLoading(false);
@@ -122,6 +125,7 @@ export const useUsers = () => {
     loading,
     error,
     searchTerm,
+    setSearchTerm,
     filters,
     currentPage,
     totalPages,
@@ -139,6 +143,7 @@ export const useUsers = () => {
     handleChangeRoles,
     handleRoleToggle,
     handleSaveRoles,
+    fetchUsers,
     navigate
   };
 };

@@ -34,17 +34,13 @@ export const userService = {
   },
 
   // Operaciones para admin (/api/admin/usuarios)
-  async getAdminUsers() {
+  async getAdminUsers(params = {}) {
     try {
-      console.log('UserService: Intentando obtener usuarios admin');
-      console.log('UserService: Token presente:', !!localStorage.getItem('token'));
-      const response = await api.get('/admin/usuarios');
-      console.log('UserService: Respuesta exitosa de usuarios admin:', response.data);
+      console.log('UserService: Intentando obtener usuarios admin', params);
+      const response = await api.get('/admin/usuarios', { params });
       return response;
     } catch (error) {
       console.error('UserService: Error al obtener usuarios admin:', error);
-      console.error('UserService: Status:', error.response?.status);
-      console.error('UserService: Data:', error.response?.data);
       throw error;
     }
   },

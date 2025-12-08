@@ -20,6 +20,6 @@ const upload = multer({ storage: storage });
 
 router.post("/register", upload.single('avatar'), registrar);
 router.post("/login", login);
-router.post("/logout", logout);
+router.post("/logout", verificarToken, logout);
 
 export default router;

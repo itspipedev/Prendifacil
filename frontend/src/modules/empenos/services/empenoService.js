@@ -8,6 +8,11 @@ export const empenoService = {
     return response;
   },
 
+  // Alias for consistency with other services
+  async getAllEmpenos(params = {}) {
+    return this.getEmpenos(params);
+  },
+
   // Obtener empeño por ID
   async getEmpenoById(id) {
     const response = await api.get(`/empenos/${id}`);
@@ -47,6 +52,12 @@ export const empenoService = {
   // Agregar artículo a un empeño existente
   async addArticuloToEmpeno(id, articuloData) {
     const response = await api.post(`/empenos/${id}/articulos`, articuloData);
+    return response;
+  },
+
+  // Agregar artículo (alias for consistency)
+  async addArticulo(empenoId, articuloData) {
+    const response = await api.post(`/empenos/${empenoId}/articulos`, articuloData);
     return response;
   },
 };

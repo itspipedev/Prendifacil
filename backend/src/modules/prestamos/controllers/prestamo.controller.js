@@ -67,7 +67,18 @@ export const crearPrestamo = async (req, res) => {
 // Listar todos los préstamos
 export const listarPrestamos = async (req, res) => {
   try {
+    const { startDate, endDate } = req.query;
+    const where = {};
+
+    if (startDate && endDate) {
+      where.fecha_inicio = {
+        gte: new Date(startDate),
+        lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+      };
+    }
+
     const prestamos = await prisma.prestamo.findMany({
+      where,
       include: {
         empeño: {
           include: {
@@ -77,6 +88,9 @@ export const listarPrestamos = async (req, res) => {
           },
         },
       },
+      orderBy: {
+        fecha_inicio: 'desc'
+      }
     });
 
     res.json(prestamos);

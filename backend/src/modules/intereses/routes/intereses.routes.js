@@ -9,7 +9,8 @@ import {
   actualizarInteres,
   actualizarEstadoInteres,
   eliminarInteres,
-  calcularInteresesAutomatico
+  calcularInteresesAutomatico,
+  listarIntereses
 } from "../controllers/interes.controller.js";
 
 const router = express.Router();
@@ -20,8 +21,8 @@ router.use(verificarToken);
 // Registrar interés
 router.post("/", registrarInteres);
 
-// Obtener interés por ID
-router.get("/:id", obtenerInteresPorId);
+// Listar todos los intereses (con filtros opcionales)
+router.get("/", listarIntereses);
 
 // Listar intereses por empeño
 router.get("/empeno/:id_empeno_fk", listarInteresesPorEmpeño);
@@ -31,6 +32,9 @@ router.get("/cliente/:id_usuario", historialInteresesPorCliente);
 
 // Historial de intereses por mes
 router.get("/mes/:mes", historialInteresesPorMes);
+
+// Obtener interés por ID
+router.get("/:id", obtenerInteresPorId);
 
 // Actualizar interés completo
 router.put("/:id", actualizarInteres);

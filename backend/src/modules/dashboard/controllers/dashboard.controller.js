@@ -2,8 +2,8 @@ import { prisma } from "../../../common/config/db.js";
 
 export const obtenerResumenGeneral = async (req, res) => {
   try {
-    // Verificación de req.usuario
-    if (!req.usuario) {
+    // Verificación de req.user (set by auth middleware)
+    if (!req.user) {
       const defaultResumen = {
         totalUsuarios: 0,
         totalEmpenos: 0,
@@ -16,10 +16,10 @@ export const obtenerResumenGeneral = async (req, res) => {
 
     // Validación de rol: verificar si el usuario tiene rol admin
     const userRoles = await prisma.userRole.findMany({
-      where: { id_usuario_fk: req.usuario.id_usuario_pk },
+      where: { id_usuario_fk: req.user.id_usuario_pk },
       include: { rol: true }
     });
-    const esAdmin = userRoles.some(userRole => userRole.rol.nombre_rol === 'Admin') || req.usuario.correo_usuario === "admin@prendifacil.com";
+    const esAdmin = userRoles.some(userRole => userRole.rol.nombre_rol === 'Admin') || req.user.correo_usuario === "admin@prendifacil.com";
     if (!esAdmin) {
       return res.status(403).json({ msg: "Acceso denegado: solo admin" });
     }

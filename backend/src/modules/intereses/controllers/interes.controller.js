@@ -83,8 +83,93 @@ export const historialInteresesPorCliente = async (req, res) => {
   }
 };
 
-// Historial de intereses por mes
+// Listar intereses (con filtros opcionales de mes, cliente, estado)
+export const listarIntereses = async (req, res) => {
+  try {
+    const { page = 1, limit = 10, q = '', cliente = '', estado = '', mes = '' } = req.query;
+
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const skip = (pageNum - 1) * limitNum;
+
+    // Construir where clause
+    const where = {};
+
+    if (mes) {
+      where.mes_interes = mes;
+    }
+
+    const { startDate, endDate } = req.query;
+    if (startDate && endDate) {
+      where.fecha_calculada = {
+        gte: new Date(startDate),
+        lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+      };
+    }
+
+    if (estado) {
+      where.estado = estado;
+    }
+
+    if (q || cliente) {
+      where.empeño = {
+        usuario: {}
+      };
+
+      if (q) {
+        where.empeño.usuario.OR = [
+          { nombre_usuario: { contains: q } }, // Removed mode: 'insensitive' for compatibility if needed, or keep it if SQLite/Postgres
+          { identificacion: { contains: q } }
+        ];
+      }
+
+      if (cliente) {
+        where.empeño.usuario.identificacion = { contains: cliente };
+      }
+    }
+
+    const [intereses, totalCount] = await Promise.all([
+      prisma.interes.findMany({
+        where,
+        include: {
+          empeño: {
+            include: {
+              usuario: {
+                select: { id_usuario_pk: true, nombre_usuario: true, identificacion: true }
+              }
+            }
+          }
+        },
+        orderBy: { fecha_calculada: "desc" }, // Default sort by newest
+        skip,
+        take: limitNum
+      }),
+      prisma.interes.count({ where })
+    ]);
+
+    const total = intereses.reduce((sum, i) => sum + i.valor_interes, 0);
+    const pages = Math.ceil(totalCount / limitNum);
+
+    res.json({
+      intereses,
+      total_intereses: total,
+      cantidad_intereses: intereses.length,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        pages,
+        total: totalCount
+      }
+    });
+  } catch (error) {
+    console.error("Error al listar intereses:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Historial de intereses por mes (Mantenido por compatibilidad, pero redirige a lógica similar si se quisiera refactorizar)
 export const historialInteresesPorMes = async (req, res) => {
+  // ... existing logic ...
   try {
     const { mes } = req.params; // Formato: YYYY-MM
     const { page = 1, limit = 10, q = '', cliente = '', estado = '' } = req.query;
@@ -107,7 +192,7 @@ export const historialInteresesPorMes = async (req, res) => {
 
       if (q) {
         where.empeño.usuario.OR = [
-          { nombre_usuario: { contains: q, mode: 'insensitive' } },
+          { nombre_usuario: { contains: q } },
           { identificacion: { contains: q } }
         ];
       }

@@ -20,7 +20,7 @@ const Modal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-black via-gray-900 to-black bg-opacity-60 p-4 transition-opacity duration-300">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4 transition-all duration-300">
       <div className={`bg-gradient-to-br from-white to-gray-50 rounded-xl shadow-2xl p-8 w-full ${sizes[size]} ${className} transform transition-all duration-300 scale-100`} {...props}>
         <div className="flex justify-between items-center mb-6">
           {title && <h2 className="text-xl font-semibold text-gray-800 tracking-tight">{title}</h2>}

@@ -196,7 +196,7 @@ export const logout = async (req, res) => {
   try {
     // Limpiar token en la base de datos
     await prisma.usuario.update({
-      where: { id_usuario_pk: req.usuario.id_usuario_pk },
+      where: { id_usuario_pk: req.user.id_usuario_pk },
       data: { token_jwt: null }
     });
 

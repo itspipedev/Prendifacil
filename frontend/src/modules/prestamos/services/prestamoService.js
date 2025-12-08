@@ -8,6 +8,11 @@ export const prestamoService = {
     return response;
   },
 
+  // Alias for consistency
+  async getAllPrestamos(params = {}) {
+    return this.getPrestamos(params);
+  },
+
   // Obtener préstamo por ID
   async getPrestamoById(id) {
     const response = await api.get(`/prestamos/${id}`);

@@ -70,7 +70,8 @@ export const AuthProvider = ({ children }) => {
           const response = await userService.getUserById(payload.id_usuario_pk);
           setUser(response.data);
           setRoles(response.data.roles || []);
-          setPermissions(permissions);
+          // Prioritize permissions from API to ensure they are up to date
+          setPermissions(response.data.permissions || permissions || []);
           setIsAuthenticated(true);
         } catch (error) {
           console.error('AuthContext: Error loading user data:', error);
